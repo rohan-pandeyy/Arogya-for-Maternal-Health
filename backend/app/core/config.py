@@ -1,0 +1,13 @@
+import os
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Settings:
+    APP_NAME: str = os.getenv("APP_NAME", "Arogya Maternal Health API")
+    APP_VERSION: str = os.getenv("APP_VERSION", "0.1.0")
+    API_V1_PREFIX: str = os.getenv("API_V1_PREFIX", "/api/v1")
+    PROJECT_ENV: str = os.getenv("PROJECT_ENV", "development")
+
+
+settings = Settings()
