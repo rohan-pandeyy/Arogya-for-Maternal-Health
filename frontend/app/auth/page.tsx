@@ -1,0 +1,25 @@
+import { auth } from "@clerk/nextjs/server"
+import { redirect } from "next/navigation"
+
+import { LoginForm } from "@/components/login-form"
+import { SignupForm } from "@/components/signup-form"
+
+type AuthPageProps = {
+  searchParams: Promise<{ mode?: string }>
+}
+
+export default async function AuthPage({ searchParams }: AuthPageProps) {
+  const { userId } = await auth()
+  const params = await searchParams
+  const mode = params.mode === "signup" ? "signup" : "signin"
+
+  if (userId) {
+    redirect("/panel")
+  }
+
+  return (
+    <main className="mx-auto flex min-h-[calc(100svh-57px)] w-full max-w-lg items-center px-6 py-10">
+      {mode === "signup" ? <SignupForm className="w-full" /> : <LoginForm className="w-full" />}
+    </main>
+  )
+}
