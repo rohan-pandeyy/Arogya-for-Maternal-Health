@@ -1,12 +1,8 @@
 import { Geist, Geist_Mono } from "next/font/google"
-import {
-  ClerkProvider,
-  Show,
-  UserButton,
-} from "@clerk/nextjs"
-import Link from "next/link"
+import { ClerkProvider } from "@clerk/nextjs"
 
 import "./globals.css"
+import { AppHeader } from "@/components/app-header"
 import { ThemeProvider } from "@/components/theme-provider"
 import { cn } from "@/lib/utils"
 
@@ -16,8 +12,6 @@ const fontMono = Geist_Mono({
   subsets: ["latin"],
   variable: "--font-mono",
 })
-
-const navButtonClass = "inline-flex items-center rounded-md border px-3 py-1.5 text-sm hover:bg-muted"
 
 export default function RootLayout({
   children,
@@ -33,22 +27,7 @@ export default function RootLayout({
       <body>
         <ClerkProvider>
           <ThemeProvider>
-            <header className="flex items-center justify-between border-b px-6 py-3">
-              <p className="font-medium">Arogya Maternal Health</p>
-              <div className="flex items-center gap-2">
-                <Show when="signed-out">
-                  <Link className={navButtonClass} href="/auth?mode=signin">
-                    Sign In
-                  </Link>
-                  <Link className={navButtonClass} href="/auth?mode=signup">
-                    Sign Up
-                  </Link>
-                </Show>
-                <Show when="signed-in">
-                  <UserButton />
-                </Show>
-              </div>
-            </header>
+            <AppHeader />
             {children}
           </ThemeProvider>
         </ClerkProvider>
