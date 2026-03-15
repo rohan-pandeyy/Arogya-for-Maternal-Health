@@ -114,6 +114,7 @@
     --sidebar-accent-foreground: oklch(0.985 0 0);
     --sidebar-border: oklch(1 0 0 / 10%);
     --sidebar-ring: oklch(0.556 0 0);
+    --hero-maternal-health-gradient: linear-gradient(to left, rgb(209 213 219), rgb(209 213 219), rgb(156 163 175));
 }
 
 @layer base {
@@ -126,4 +127,30 @@
   html {
     @apply font-sans;
     }
+}
+
+@keyframes heroFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes testimonialsMarquee {
+  from {
+    transform: translateX(0);
+  }
+
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.hero-maternal-health-gradient {
+  background-image: var(--hero-maternal-health-gradient);
 }
