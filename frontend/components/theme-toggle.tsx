@@ -24,8 +24,8 @@ export function ThemeToggle({ className }: ThemeToggleProps) {
   return (
     <Button
       aria-label={isDarkTheme ? "Switch to light theme" : "Switch to dark theme"}
-      className={cn("shrink-0", !mounted && "invisible", className)}
-      size="icon-sm"
+      className={cn("shrink-0 rounded-md", !mounted && "invisible", className)}
+      size="icon"
       variant="outline"
       onClick={() => setTheme(isDarkTheme ? "light" : "dark")}
       type="button"
