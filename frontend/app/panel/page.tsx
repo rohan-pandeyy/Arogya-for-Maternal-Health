@@ -1,5 +1,7 @@
-import { auth, currentUser } from "@clerk/nextjs/server"
 import { redirect } from "next/navigation"
+
+import { getServerAuthToken, getServerSession } from "@/lib/server-auth"
+import { TestBackendConnection } from "@/components/test-backend-connection"
 
 function getRoleFromEmail(email: string): "doctor" | "patient" {
   const doctorEmailSignals = ["doctor", "dr.", "@hospital.", "@clinic.", "@med."]
@@ -8,15 +10,14 @@ function getRoleFromEmail(email: string): "doctor" | "patient" {
 }
 
 export default async function PanelPage() {
-  const { userId } = await auth()
+  const session = await getServerSession()
 
-  if (!userId) {
+  if (!session) {
     redirect("/auth?mode=signin")
   }
 
-  const user = await currentUser()
-  const primaryEmail = user?.emailAddresses?.find((entry) => entry.id === user.primaryEmailAddressId)
-    ?.emailAddress
+  const primaryEmail = session.user.email
+  const authToken = await getServerAuthToken()
 
   const role = getRoleFromEmail(primaryEmail ?? "")
 
@@ -30,6 +31,10 @@ export default async function PanelPage() {
         This role detection is currently email-pattern based. Replace with persisted role mapping when
         your backend user profile service is connected.
       </p>
+      <p className="text-muted-foreground">
+        Auth token available for FastAPI requests: {authToken ? "yes" : "no"}
+      </p>
+      <TestBackendConnection />
     </main>
   )
 }
