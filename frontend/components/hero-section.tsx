@@ -3,9 +3,9 @@
 import Image from "next/image"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { useAuth } from "@clerk/nextjs"
 import { ChevronRight, MessageCircle } from "lucide-react"
 
+import { authClient } from "@/lib/auth-client"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -69,7 +69,8 @@ function InitialAvatar({ name }: { name: string }) {
 
 export function HeroSection() {
   const router = useRouter()
-  const { isSignedIn } = useAuth()
+  const { data: session } = authClient.useSession()
+  const isSignedIn = Boolean(session)
 
   const handleStartJourney = () => {
     if (isSignedIn) {

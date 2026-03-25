@@ -1,5 +1,4 @@
 import { Geist, Geist_Mono } from "next/font/google"
-import { ClerkProvider } from "@clerk/nextjs"
 
 import "./globals.css"
 import { AppHeader } from "@/components/app-header"
@@ -26,18 +25,16 @@ export default function RootLayout({
       suppressHydrationWarning
       className={cn("antialiased", fontMono.variable, "font-sans", geist.variable)}
     >
-      <body>
-        <ClerkProvider>
-          <ThemeProvider>
-            <div className="relative isolate min-h-dvh">
-              <PageAuroraBackground />
-              <div className="relative z-10">
-                <AppHeader />
-                <PageTransition>{children}</PageTransition>
-              </div>
+      <body suppressHydrationWarning>
+        <ThemeProvider>
+          <div className="relative isolate min-h-dvh">
+            <PageAuroraBackground />
+            <div className="relative z-10">
+              <AppHeader />
+              <PageTransition>{children}</PageTransition>
             </div>
-          </ThemeProvider>
-        </ClerkProvider>
+          </div>
+        </ThemeProvider>
       </body>
     </html>
   )

@@ -1,10 +1,16 @@
-import { clerkMiddleware } from "@clerk/nextjs/server"
+import { getSessionCookie } from "better-auth/cookies"
+import { NextRequest, NextResponse } from "next/server"
 
-export default clerkMiddleware()
+export function proxy(request: NextRequest) {
+  const sessionCookie = getSessionCookie(request)
+
+  if (!sessionCookie) {
+    return NextResponse.redirect(new URL("/auth?mode=signin", request.url))
+  }
+
+  return NextResponse.next()
+}
 
 export const config = {
-  matcher: [
-    "/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)",
-    "/(api|trpc)(.*)",
-  ],
+  matcher: ["/panel/:path*"],
 }
