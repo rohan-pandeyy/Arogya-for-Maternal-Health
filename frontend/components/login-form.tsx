@@ -1,6 +1,11 @@
-import { cn } from "@/lib/utils"
+"use client"
+
+import { useState } from "react"
 import Link from "next/link"
-import { SignInButton } from "@clerk/nextjs"
+import { useRouter } from "next/navigation"
+
+import { authClient } from "@/lib/auth-client"
+import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -22,6 +27,33 @@ export function LoginForm({
   className,
   ...props
 }: React.ComponentProps<"div">) {
+  const router = useRouter()
+  const [email, setEmail] = useState("")
+  const [password, setPassword] = useState("")
+  const [isSubmitting, setIsSubmitting] = useState(false)
+
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setIsSubmitting(true)
+
+    const { error } = await authClient.signIn.email({
+      email,
+      password,
+      callbackURL: "/panel",
+    })
+
+    setIsSubmitting(false)
+
+    if (error) {
+      console.error(error)
+      window.alert(error.message ?? "Unable to sign in")
+      return
+    }
+
+    router.push("/panel")
+    router.refresh()
+  }
+
   return (
     <div className={cn("flex flex-col gap-6", className)} {...props}>
       <Card>
@@ -32,7 +64,7 @@ export function LoginForm({
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form>
+          <form onSubmit={handleSubmit}>
             <FieldGroup>
               <Field>
                 <Button variant="outline" type="button">
@@ -62,7 +94,10 @@ export function LoginForm({
                 <Input
                   id="email"
                   type="email"
+                  value={email}
                   placeholder="m@example.com"
+                  onChange={(event) => setEmail(event.target.value)}
+                  autoComplete="email"
                   required
                 />
               </Field>
@@ -76,13 +111,16 @@ export function LoginForm({
                 <Input
                   id="password"
                   type="password"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  autoComplete="current-password"
                   required
                 />
               </Field>
               <Field>
-                <SignInButton mode="modal" forceRedirectUrl="/panel">
-                  <Button type="button">Login</Button>
-                </SignInButton>
+                <Button type="submit" disabled={isSubmitting}>
+                  {isSubmitting ? "Logging in..." : "Login"}
+                </Button>
                 <FieldDescription className="text-center">
                   Don&apos;t have an account? <Link href="/auth?mode=signup">Sign up</Link>
                 </FieldDescription>

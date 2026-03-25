@@ -1,7 +1,7 @@
-import { auth } from "@clerk/nextjs/server"
 import { redirect } from "next/navigation"
 
 import { LoginForm } from "@/components/login-form"
+import { getServerSession } from "@/lib/server-auth"
 import { SignupForm } from "@/components/signup-form"
 
 type AuthPageProps = {
@@ -9,11 +9,11 @@ type AuthPageProps = {
 }
 
 export default async function AuthPage({ searchParams }: AuthPageProps) {
-  const { userId } = await auth()
+  const session = await getServerSession()
   const params = await searchParams
   const mode = params.mode === "signup" ? "signup" : "signin"
 
-  if (userId) {
+  if (session) {
     redirect("/panel")
   }
 
