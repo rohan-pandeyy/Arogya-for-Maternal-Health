@@ -1,5 +1,5 @@
 from datetime import date, datetime, timezone
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -68,3 +68,19 @@ class RiskAssessment(BaseModel):
     risk_level: str
     reasons: list[str] = Field(default_factory=list)
     recommendations: list[str] = Field(default_factory=list)
+
+
+class ChatProcessRequest(BaseModel):
+    message: str
+    conversation_id: UUID | None = None
+    title: str | None = None
+
+
+class ChatProcessResponse(BaseModel):
+    conversation_id: str
+    message_id: str
+    ai_message_id: str
+    response: str
+    summary: str
+    key_entities: list[str] = Field(default_factory=list)
+    retrieved_chunks: int

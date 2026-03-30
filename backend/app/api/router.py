@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from app.api.routes import (
+    chat,
     checkups,
     doctor_dashboard,
     health,
@@ -11,6 +12,7 @@ from app.api.routes import (
 
 api_router = APIRouter()
 api_router.include_router(health.router, tags=["Health"])
+api_router.include_router(chat.router, prefix="/chat", tags=["Chat"])
 api_router.include_router(pregnancy_profiles.router, prefix="/pregnancy-profiles", tags=["Pregnancy Profiles"])
 api_router.include_router(checkups.router, prefix="/checkups", tags=["Checkups"])
 api_router.include_router(ingestion.router, prefix="/ingestion", tags=["Data Ingestion"])
