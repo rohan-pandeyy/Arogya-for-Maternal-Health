@@ -15,7 +15,10 @@ function buildApiUrl(path: string) {
     return path
   }
 
-  return new URL(path, getApiBaseUrl()).toString()
+  const baseUrl = getApiBaseUrl()
+  const baseWithSlash = baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`
+  const normalizedPath = path.startsWith("/") ? path.slice(1) : path
+  return new URL(normalizedPath, baseWithSlash).toString()
 }
 
 async function requestWithJwt(path: string, init?: RequestInit) {

@@ -3,6 +3,7 @@
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 
+import { AvatarDropdown } from "@/components/navigation/avatar"
 import { authClient } from "@/lib/auth-client"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { SiteNavigationMenu } from "@/components/navigation/site-navigation-menu"
@@ -57,9 +58,10 @@ export function AppHeader() {
               Sign In
             </Link>
           ) : (
-            <Button type="button" variant="outline" onClick={handleSignOut}>
-              Sign Out
-            </Button>
+            <AvatarDropdown
+              email={session.user.email ?? undefined}
+              onSignOut={handleSignOut}
+            />
           )}
         </div>
       </div>
