@@ -1,12 +1,39 @@
-from app.models.schemas import CheckupRead, PregnancyProfileRead, RiskAssessment
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime
 
 
-def calculate_risk(profile_id: str, checkups: list[CheckupRead]) -> RiskAssessment:
+@dataclass(frozen=True)
+class DomainVitals:
+    systolic_bp: int | None = None
+    diastolic_bp: int | None = None
+
+
+@dataclass(frozen=True)
+class DomainCheckup:
+    profile_id: str
+    recorded_at: datetime
+    symptoms: list[str]
+    fetal_movements: int | None = None
+    vitals: DomainVitals | None = None
+
+
+@dataclass(frozen=True)
+class DomainRiskAssessment:
+    profile_id: str
+    risk_score: int
+    risk_level: str
+    reasons: list[str]
+    recommendations: list[str]
+
+
+def calculate_risk(profile_id: str, checkups: list[DomainCheckup]) -> DomainRiskAssessment:
     score = 0
     reasons: list[str] = []
 
     if not checkups:
-        return RiskAssessment(
+        return DomainRiskAssessment(
             profile_id=profile_id,
             risk_score=10,
             risk_level="low",
@@ -50,7 +77,7 @@ def calculate_risk(profile_id: str, checkups: list[CheckupRead]) -> RiskAssessme
             "Maintain regular antenatal checkups",
         ]
 
-    return RiskAssessment(
+    return DomainRiskAssessment(
         profile_id=profile_id,
         risk_score=min(score, 100),
         risk_level=level,
@@ -59,17 +86,14 @@ def calculate_risk(profile_id: str, checkups: list[CheckupRead]) -> RiskAssessme
     )
 
 
-def summarize_population_risk(
-    profiles: list[PregnancyProfileRead],
-    checkups: list[CheckupRead],
-) -> dict:
-    grouped: dict[str, list[CheckupRead]] = {}
+def summarize_population_risk(profile_ids: list[str], checkups: list[DomainCheckup]) -> dict[str, int]:
+    grouped: dict[str, list[DomainCheckup]] = {}
     for checkup in checkups:
         grouped.setdefault(checkup.profile_id, []).append(checkup)
 
     counts = {"high": 0, "medium": 0, "low": 0}
-    for profile in profiles:
-        assessment = calculate_risk(profile.id, grouped.get(profile.id, []))
+    for profile_id in profile_ids:
+        assessment = calculate_risk(profile_id, grouped.get(profile_id, []))
         counts[assessment.risk_level] += 1
 
     return counts

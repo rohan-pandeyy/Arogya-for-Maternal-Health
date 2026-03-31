@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation"
 
 import { LoginForm } from "@/components/login-form"
-import { getServerSession } from "@/lib/server-auth"
+import { getServerSession } from "@/infrastructure/auth-api/server"
 import { SignupForm } from "@/components/signup-form"
 
 type AuthPageProps = {

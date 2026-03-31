@@ -5,8 +5,8 @@ from sqlalchemy.orm import Session
 
 from app.core.jwt import verify_jwt
 from app.db.deps import get_db
+from app.features.chat.service import process_chat_use_case
 from app.models.schemas import ChatProcessRequest, ChatProcessResponse
-from app.services.chat_pipeline import process_chat_message
 
 router = APIRouter()
 
@@ -21,7 +21,7 @@ def process_chat(
     if not email:
         raise HTTPException(status_code=401, detail="Missing email in token")
 
-    response = process_chat_message(
+    response = process_chat_use_case(
         db,
         email=email,
         role=token_payload.get("role"),

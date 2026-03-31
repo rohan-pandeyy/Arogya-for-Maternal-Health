@@ -5,7 +5,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { ChevronRight, MessageCircle } from "lucide-react"
 
-import { authClient } from "@/lib/auth-client"
+import { authClient } from "@/infrastructure/auth-api/client"
 import { Button } from "@/components/ui/button"
 import {
   Card,

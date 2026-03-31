@@ -1,4 +1,7 @@
+import { headers } from "next/headers"
 import jwt from "jsonwebtoken"
+
+import { auth } from "@/lib/auth"
 
 const JWT_EXPIRATION_SECONDS = 15 * 60
 
@@ -9,6 +12,19 @@ export type JwtClaims = {
   iat: number
   exp: number
 }
+
+export async function getServerSession() {
+  return auth.api.getSession({
+    headers: await headers(),
+  })
+}
+
+export async function getServerAuthToken() {
+  const session = await getServerSession()
+  return session?.session.token ?? null
+}
+
+export type ServerSession = Awaited<ReturnType<typeof getServerSession>>
 
 export function createJwtToken(claims: Omit<JwtClaims, "iat" | "exp">): string {
   const secret = process.env.JWT_SECRET

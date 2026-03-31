@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server"
 
-import { getServerSession } from "@/lib/server-auth"
-import { createJwtToken } from "@/lib/jwt"
+import { createJwtToken, getServerSession } from "@/infrastructure/auth-api/server"
 
 export async function POST() {
   const session = await getServerSession()

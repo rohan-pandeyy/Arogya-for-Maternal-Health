@@ -1,3 +1,5 @@
+import { createAuthClient } from "better-auth/react"
+
 const REFRESH_SKEW_SECONDS = 60
 
 type JwtCache = {
@@ -6,6 +8,20 @@ type JwtCache = {
 }
 
 let cachedJwt: JwtCache | null = null
+
+export const authClient = createAuthClient({
+  baseURL: process.env.NEXT_PUBLIC_BASE_URL,
+})
+
+function getApiBaseUrl() {
+  const baseUrl = process.env.NEXT_PUBLIC_API_URL
+
+  if (!baseUrl) {
+    throw new Error("NEXT_PUBLIC_API_URL is not configured")
+  }
+
+  return baseUrl
+}
 
 function getUnixTimeSeconds() {
   return Math.floor(Date.now() / 1000)
@@ -35,6 +51,17 @@ function getJwtExpiration(token: string) {
   } catch {
     return 0
   }
+}
+
+function buildApiUrl(path: string) {
+  if (path.startsWith("http://") || path.startsWith("https://")) {
+    return path
+  }
+
+  const baseUrl = getApiBaseUrl()
+  const baseWithSlash = baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`
+  const normalizedPath = path.startsWith("/") ? path.slice(1) : path
+  return new URL(normalizedPath, baseWithSlash).toString()
 }
 
 async function requestJwtToken(): Promise<string> {
@@ -79,4 +106,29 @@ export async function getJwtToken(): Promise<string> {
 
 export function clearJwtToken() {
   cachedJwt = null
+}
+
+async function requestWithJwt(path: string, init?: RequestInit) {
+  const token = await getJwtToken()
+
+  return fetch(buildApiUrl(path), {
+    ...init,
+    headers: {
+      ...(init?.headers ?? {}),
+      Authorization: `Bearer ${token}`,
+    },
+  })
+}
+
+export async function apiFetch(path: string, init?: RequestInit) {
+  let response = await requestWithJwt(path, init)
+
+  if (response.status !== 401) {
+    return response
+  }
+
+  clearJwtToken()
+  response = await requestWithJwt(path, init)
+
+  return response
 }

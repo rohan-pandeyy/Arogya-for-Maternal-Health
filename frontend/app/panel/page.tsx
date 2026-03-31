@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation"
 
-import { getServerAuthToken, getServerSession } from "@/lib/server-auth"
+import { getServerAuthToken, getServerSession } from "@/infrastructure/auth-api/server"
 import { TestBackendConnection } from "@/components/test-backend-connection"
 
 function getRoleFromEmail(email: string): "doctor" | "patient" {

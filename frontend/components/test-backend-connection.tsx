@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 
-import { apiFetch } from "@/lib/api"
+import { apiFetch } from "@/infrastructure/auth-api/client"
 import { Button } from "@/components/ui/button"
 
 export function TestBackendConnection() {
