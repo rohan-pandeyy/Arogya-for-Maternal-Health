@@ -1,9 +1,9 @@
 "use client"
 
-import { AppHeaderBrand } from "@/components/app-header/brand"
-import { AppHeaderNavigation } from "@/components/app-header/navigation"
-import { AppHeaderThemeToggle } from "@/components/app-header/theme-toggle-action"
-import { AppHeaderUserMenu } from "@/components/app-header/user-menu"
+import { AppHeaderBrand } from "@/components/layout/header/brand"
+import { AppHeaderNavigation } from "@/components/layout/header/navigation"
+import { AppHeaderThemeToggle } from "@/components/layout/header/theme-toggle-action"
+import { AppHeaderUserMenu } from "@/components/layout/header/user-menu"
 
 export function AppHeader() {
   return (

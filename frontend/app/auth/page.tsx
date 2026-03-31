@@ -1,8 +1,8 @@
 import { redirect } from "next/navigation"
 
-import { LoginForm } from "@/components/login-form"
+import { LoginForm } from "@/components/auth/login-form"
 import { getServerSession } from "@/infrastructure/auth-api/server"
-import { SignupForm } from "@/components/signup-form"
+import { SignupForm } from "@/components/auth/signup-form"
 
 type AuthPageProps = {
   searchParams: Promise<{ mode?: string }>

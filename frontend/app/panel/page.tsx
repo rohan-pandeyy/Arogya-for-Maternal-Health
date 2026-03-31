@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation"
 
 import { getServerAuthToken, getServerSession } from "@/infrastructure/auth-api/server"
-import { TestBackendConnection } from "@/components/test-backend-connection"
+import { TestBackendConnection } from "@/components/testing/test-backend-connection"
 
 function getRoleFromEmail(email: string): "doctor" | "patient" {
   const doctorEmailSignals = ["doctor", "dr.", "@hospital.", "@clinic.", "@med."]

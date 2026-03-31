@@ -1,11 +1,11 @@
 import { Geist, Geist_Mono } from "next/font/google"
 
 import "./globals.css"
-import { AppHeader } from "@/components/app-header"
-import { PageTransition } from "@/components/page-transition"
-import { ThemeProvider } from "@/components/theme-provider"
+import { AppHeader } from "@/components/layout/app-header"
+import { PageTransition } from "@/components/visual/page-transition"
+import { ThemeProvider } from "@/components/theme/theme-provider"
 import { cn } from "@/lib/utils"
-import { PageAuroraBackground } from "../components/page-aurora-background"
+import { PageAuroraBackground } from "@/components/visual/page-aurora-background"
 
 const geist = Geist({subsets:['latin'],variable:'--font-sans'})
 
