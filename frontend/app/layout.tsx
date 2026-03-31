@@ -9,6 +9,10 @@ import { PageAuroraBackground } from "@/components/visual/page-aurora-background
 
 const geist = Geist({subsets:['latin'],variable:'--font-sans'})
 
+export const metadata = {
+  title: "Arogya for Maternal Health",
+}
+
 const fontMono = Geist_Mono({
   subsets: ["latin"],
   variable: "--font-mono",
