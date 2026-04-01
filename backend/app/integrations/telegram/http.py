@@ -10,8 +10,10 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.db.deps import get_db
 from app.integrations.telegram.service import (
+    get_random_welcome_message,
     get_conversation_id_for_chat,
     get_or_create_telegram_user_mapping,
+    is_start_command,
     parse_telegram_update,
     upsert_chat_conversation_mapping,
 )
@@ -74,6 +76,21 @@ def telegram_webhook(
 
     try:
         user_mapping = get_or_create_telegram_user_mapping(db, parsed.telegram_user_id)
+
+        if is_start_command(parsed.message_text):
+            welcome_message = get_random_welcome_message()
+            client.send_text_message(parsed.chat_id, welcome_message)
+            logger.info(
+                "Processed Telegram start command",
+                extra={
+                    "telegram_update_id": parsed.update_id,
+                    "telegram_message_id": parsed.message_id,
+                    "telegram_user_id": parsed.telegram_user_id,
+                    "internal_user_id": str(user_mapping.user_id),
+                },
+            )
+            return {"ok": True, "handled": "start_command"}
+
         conversation_id = get_conversation_id_for_chat(db, parsed.chat_id)
 
         start = perf_counter()

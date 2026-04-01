@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import random
 from uuid import UUID, uuid4
 
 from sqlalchemy.orm import Session
@@ -8,6 +9,15 @@ from sqlalchemy.orm import Session
 from app.integrations.telegram.repositories import TelegramRepository
 from app.models.db_models import TelegramConversationMapping, TelegramUserMapping, User
 from app.models.enums import UserRole
+
+START_COMMAND = "/start"
+
+WELCOME_MESSAGES = [
+    "Welcome to Arogya for Maternal Health. I am here to support you through your maternal health journey.",
+    "Hi and welcome. I can help with maternal health questions, symptoms, and safe next steps.",
+    "Welcome aboard, I'm your personal maternal health assistant. Share how you are feeling, and I will guide you with practical advice.",
+    "Hello. I am your maternal health assistant and ready whenever you want to chat.",
+]
 
 
 @dataclass
@@ -17,6 +27,15 @@ class ParsedTelegramUpdate:
     telegram_user_id: str
     chat_id: str
     message_text: str | None
+
+
+def is_start_command(message_text: str) -> bool:
+    normalized = message_text.strip().lower()
+    return normalized == START_COMMAND or normalized.startswith(f"{START_COMMAND} ")
+
+
+def get_random_welcome_message() -> str:
+    return random.choice(WELCOME_MESSAGES)
 
 
 def parse_telegram_update(update: dict) -> ParsedTelegramUpdate | None:
