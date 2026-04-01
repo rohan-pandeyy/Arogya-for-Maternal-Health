@@ -14,6 +14,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
+import { SelectChatMethodDialog } from "@/components/marketing/select-chat-method-dialog"
 
 type Testimonial = {
   name: string
@@ -72,16 +73,13 @@ export function HeroSection() {
   const { data: session } = authClient.useSession()
   const isSignedIn = Boolean(session)
 
-  const handleStartJourney = () => {
-    if (isSignedIn) {
-      router.push("/api/whatsapp/start")
-      return
-    }
-
-    router.push("/auth?mode=signin")
-  }
-
   const loopingTestimonials = [...testimonials, ...testimonials]
+
+  const handleStartJourney = () => {
+    if (!isSignedIn) {
+      router.push("/auth?mode=signin")
+    }
+  }
 
   return (
     <main className="relative z-0 overflow-hidden">
@@ -119,15 +117,28 @@ export function HeroSection() {
           </p>
 
           <div className="animate-[heroFadeUp_1.2s_ease-out_both] pt-1">
-            <Button
-              type="button"
-              aria-label="Start your maternal health journey"
-              onClick={handleStartJourney}
-              className="h-11 justify-center gap-2 rounded-full bg-transparent cursor-pointer px-5 text-primary ring-1 ring-[#00bf63]/40 transition-[background-color,color,box-shadow] hover:ring-2 hover:ring-[#00bf63]"
-            >
-              <MessageCircle />
-              Start Your Journey
-            </Button>
+            {isSignedIn ? (
+              <SelectChatMethodDialog>
+                <Button
+                  type="button"
+                  aria-label="Start your maternal health journey"
+                  className="h-11 justify-center gap-2 rounded-full bg-transparent cursor-pointer px-5 text-primary ring-1 ring-[#00bf63]/40 transition-[background-color,color,box-shadow] hover:ring-2 hover:ring-[#00bf63]"
+                >
+                  <MessageCircle />
+                  Start Your Journey
+                </Button>
+              </SelectChatMethodDialog>
+            ) : (
+              <Button
+                type="button"
+                aria-label="Start your maternal health journey"
+                onClick={handleStartJourney}
+                className="h-11 justify-center gap-2 rounded-full bg-transparent cursor-pointer px-5 text-primary ring-1 ring-[#00bf63]/40 transition-[background-color,color,box-shadow] hover:ring-2 hover:ring-[#00bf63]"
+              >
+                <MessageCircle />
+                Start Your Journey
+              </Button>
+            )}
           </div>
         </div>
 

@@ -7,6 +7,15 @@ class TelegramClient:
     def __init__(self, bot_token: str, api_base: str = "https://api.telegram.org") -> None:
         self._base_url = f"{api_base}/bot{bot_token}"
 
+    def get_me(self) -> dict:
+        response = httpx.get(f"{self._base_url}/getMe", timeout=10.0)
+        response.raise_for_status()
+        payload = response.json()
+        result = payload.get("result") if isinstance(payload, dict) else None
+        if not isinstance(result, dict):
+            raise ValueError("Telegram getMe response is invalid")
+        return result
+
     def send_text_message(self, chat_id: str, text: str, parse_mode: str = "Markdown") -> dict:
         response = httpx.post(
             f"{self._base_url}/sendMessage",

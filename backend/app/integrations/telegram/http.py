@@ -30,6 +30,21 @@ def _require_telegram_client() -> TelegramClient:
     return TelegramClient(settings.TELEGRAM_BOT_TOKEN, settings.TELEGRAM_API_BASE)
 
 
+@router.get("/bot-link")
+def telegram_bot_link() -> dict:
+    client = _require_telegram_client()
+    try:
+        bot = client.get_me()
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Unable to resolve Telegram bot") from exc
+
+    username = bot.get("username")
+    if not isinstance(username, str) or not username:
+        raise HTTPException(status_code=503, detail="Telegram bot username is unavailable")
+
+    return {"url": f"https://t.me/{username}"}
+
+
 @router.post("/webhook")
 def telegram_webhook(
     payload: dict,
