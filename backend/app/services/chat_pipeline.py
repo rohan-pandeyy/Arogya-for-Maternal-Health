@@ -1,12 +1,17 @@
 from __future__ import annotations
 
 from datetime import datetime
+import logging
+from time import perf_counter
 from typing import Any
 from uuid import UUID, uuid4
 
 from sqlalchemy.orm import Session
 
 from app.features.chat.repositories import ChatRepository
+from app.core.config import settings
+from app.llm.ollama_client import OllamaClientError, generate_response as generate_ollama_response
+from app.llm.prompt_builder import build_prompt
 from app.models.db_models import (
     AgentAction,
     Conversation,
@@ -19,6 +24,12 @@ from app.models.schemas import ChatInput, ChatOutput
 
 MAX_RECENT_MESSAGES = 8
 MAX_RETRIEVED_CHUNKS = 5
+FALLBACK_RESPONSE = (
+    "I am having trouble generating a detailed response right now. "
+    "Please try again in a moment. If this is urgent, contact your doctor immediately."
+)
+
+logger = logging.getLogger(__name__)
 
 
 def get_or_create_user(db: Session, email: str, role: str | None) -> User:
@@ -86,9 +97,10 @@ def fetch_recent_messages(db: Session, conversation_id: UUID) -> list[Message]:
     return repository.list_recent_messages(conversation_id, MAX_RECENT_MESSAGES)
 
 
-def fetch_relevant_chunks(db: Session) -> int:
+def fetch_relevant_chunks(db: Session) -> list[str]:
     repository = ChatRepository(db)
-    return len(repository.list_document_chunks(MAX_RETRIEVED_CHUNKS))
+    chunks = repository.list_document_chunks(MAX_RETRIEVED_CHUNKS)
+    return [chunk.content for chunk in chunks if chunk.content]
 
 
 def extract_key_entities(message: str) -> list[str]:
@@ -182,21 +194,62 @@ def _build_action_log(
     )
 
 
-def generate_response(message: str, summary: str, key_entities: list[str]) -> str:
+def generate_fallback_response(message: str, key_entities: list[str]) -> str:
     if "pain" in message.lower() or "bleeding" in message.lower():
         return (
             "I am sorry you are feeling unwell. Because you mentioned a potentially urgent "
             "symptom, please seek medical care or contact your doctor as soon as possible."
         )
 
-    entities = ", ".join(key_entities[:3])
-    if entities:
-        return (
-            "Thanks for sharing. I noted the following details: "
-            f"{entities}. I will use this context to guide future advice."
-        )
+    return FALLBACK_RESPONSE
 
-    return "Thanks for sharing. I have recorded this update and will use it for next steps."
+
+def generate_ai_response(
+    *,
+    message: str,
+    summary: str,
+    retrieved_chunks: list[str],
+    recent_messages: list[Message],
+    key_entities: list[str],
+) -> str:
+    if settings.LLM_PROVIDER.lower() != "ollama":
+        logger.warning("Unsupported LLM provider configured", extra={"provider": settings.LLM_PROVIDER})
+        return generate_fallback_response(message, key_entities)
+
+    prompt = build_prompt(
+        user_message=message,
+        memory=summary,
+        retrieved_chunks=retrieved_chunks,
+        recent_messages=recent_messages,
+    )
+
+    started_at = perf_counter()
+    try:
+        response_text = generate_ollama_response(prompt)
+        latency_ms = round((perf_counter() - started_at) * 1000, 2)
+        logger.info(
+            "Generated chat response via Ollama",
+            extra={
+                "provider": settings.LLM_PROVIDER,
+                "model": settings.OLLAMA_MODEL,
+                "prompt_length": len(prompt),
+                "response_time_ms": latency_ms,
+            },
+        )
+        return response_text or FALLBACK_RESPONSE
+    except OllamaClientError as exc:
+        latency_ms = round((perf_counter() - started_at) * 1000, 2)
+        logger.warning(
+            "Ollama generation failed; using fallback response",
+            extra={
+                "provider": settings.LLM_PROVIDER,
+                "model": settings.OLLAMA_MODEL,
+                "error": str(exc),
+                "prompt_length": len(prompt),
+                "response_time_ms": latency_ms,
+            },
+        )
+        return generate_fallback_response(message, key_entities)
 
 
 def process_chat(
@@ -216,13 +269,20 @@ def process_chat(
     repository.add_message(user_message, flush=True)
 
     recent_messages = fetch_recent_messages(db, conversation.id)
-    retrieved_chunks_count = fetch_relevant_chunks(db)
+    retrieved_chunks = fetch_relevant_chunks(db)
+    retrieved_chunks_count = len(retrieved_chunks)
 
     summary = build_summary(recent_messages)
     key_entities = extract_key_entities(chat_input.message)
     memory = upsert_memory(db, conversation.id, summary, key_entities)
 
-    response_text = generate_response(chat_input.message, summary, key_entities)
+    response_text = generate_ai_response(
+        message=chat_input.message,
+        summary=summary,
+        retrieved_chunks=retrieved_chunks,
+        recent_messages=recent_messages,
+        key_entities=key_entities,
+    )
 
     ai_message = _build_ai_message(conversation.id, response_text, retrieved_chunks_count)
     action = _build_action_log(

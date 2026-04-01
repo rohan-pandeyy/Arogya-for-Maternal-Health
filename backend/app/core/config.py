@@ -23,6 +23,10 @@ class Settings:
         "TELEGRAM_FALLBACK_MESSAGE",
         "I can only process text messages right now. Please send a text message.",
     )
+    LLM_PROVIDER: str = os.getenv("LLM_PROVIDER", "ollama")
+    OLLAMA_MODEL: str = os.getenv("OLLAMA_MODEL", "llama3")
+    OLLAMA_BASE_URL: str = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
+    OLLAMA_TIMEOUT_SECONDS: float = float(os.getenv("OLLAMA_TIMEOUT_SECONDS", "30"))
 
 
 settings = Settings()
