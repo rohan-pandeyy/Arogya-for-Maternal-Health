@@ -49,14 +49,29 @@ In another terminal:
 ```powershell
 ollama serve
 ollama pull llama3
+ollama pull nomic-embed-text
 ```
 
-## 5. Open Applications
+## 5. Ingest RAG Data
+
+From the backend folder:
+
+```powershell
+python -m app.rag.ingest
+```
+
+Optional quick retrieval check:
+
+```powershell
+python -c "from app.rag.retrieval import retrieve_chunks; print(retrieve_chunks('warning signs during pregnancy', top_k=3))"
+```
+
+## 6. Open Applications
 
 - Frontend: `http://localhost:3000`
 - Backend API docs: `http://localhost:8000/docs`
 
-## 6. Telegram (Optional for local)
+## 7. Telegram (Optional for local)
 
 ```powershell
 ngrok http 8000

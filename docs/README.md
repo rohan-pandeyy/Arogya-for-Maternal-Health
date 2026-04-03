@@ -14,6 +14,7 @@ This directory contains setup, integration, and operations documentation for the
 - `integrations/`
   - `telegram.md`: Telegram bot, webhook, and local development flow.
   - `ollama.md`: local LLM setup with Ollama.
+  - `rag.md`: ingestion, embeddings, and retrieval workflow.
 - `operations/`
   - `database-migrations.md`: Alembic migration workflow.
   - `troubleshooting.md`: common issues and fixes.
@@ -27,10 +28,13 @@ This directory contains setup, integration, and operations documentation for the
 3. `setup/backend.md`
 4. `setup/frontend.md`
 5. `getting-started/quickstart.md`
-6. `integrations/telegram.md` and `integrations/ollama.md`
+6. `integrations/ollama.md`
+7. `integrations/rag.md`
+8. `integrations/telegram.md`
 
 ## Project Root Layout
 
 - `backend/`: FastAPI application, Alembic migrations, and domain features.
 - `frontend/`: Next.js app (App Router) with auth and UI components.
+- `data/`: source text files for RAG ingestion.
 - `docs/`: project documentation.

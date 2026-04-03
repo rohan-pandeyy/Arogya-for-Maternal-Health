@@ -19,6 +19,36 @@ Checks:
 4. `OLLAMA_MODEL` matches pulled model name.
 5. backend can reach `OLLAMA_BASE_URL`.
 
+## Ingestion inserts 0 chunks
+
+Checks:
+
+1. `data/` directory exists at project root.
+2. `.txt` files are present and non-empty.
+3. `OLLAMA_EMBED_MODEL` is installed (`ollama pull nomic-embed-text`).
+4. ingestion command is run from `backend/`: `python -m app.rag.ingest`.
+
+## Embedding errors during ingestion/retrieval
+
+Typical error:
+
+- `model "nomic-embed-text" not found, try pulling it first`
+
+Fix:
+
+1. `ollama pull nomic-embed-text`
+2. verify model in `ollama list`
+3. re-run ingestion and retrieval check
+
+## Retrieval returns empty list
+
+Checks:
+
+1. `document_chunks` table has rows.
+2. embeddings are non-null and dimension-compatible.
+3. query text is non-empty.
+4. DB migration for `document_chunks.created_at` is applied.
+
 ## Alembic says tables/types already exist
 
 Cause:

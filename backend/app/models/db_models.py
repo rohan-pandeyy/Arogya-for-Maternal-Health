@@ -276,6 +276,9 @@ class DocumentChunk(Base):
     # Update the dimension to match the embedding model used in production.
     embedding: Mapped[list[float]] = mapped_column(Vector(1536), nullable=False)
     metadata_: Mapped[dict | None] = mapped_column("metadata", JSONB, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
 
     document: Mapped[Document] = relationship("Document", back_populates="chunks")
 

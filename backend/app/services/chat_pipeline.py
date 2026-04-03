@@ -12,6 +12,7 @@ from app.features.chat.repositories import ChatRepository
 from app.core.config import settings
 from app.llm.ollama_client import OllamaClientError, generate_response as generate_ollama_response
 from app.llm.prompt_builder import build_prompt
+from app.rag.retrieval import retrieve_chunks
 from app.models.db_models import (
     AgentAction,
     Conversation,
@@ -95,12 +96,6 @@ def load_conversation(
 def fetch_recent_messages(db: Session, conversation_id: UUID) -> list[Message]:
     repository = ChatRepository(db)
     return repository.list_recent_messages(conversation_id, MAX_RECENT_MESSAGES)
-
-
-def fetch_relevant_chunks(db: Session) -> list[str]:
-    repository = ChatRepository(db)
-    chunks = repository.list_document_chunks(MAX_RETRIEVED_CHUNKS)
-    return [chunk.content for chunk in chunks if chunk.content]
 
 
 def extract_key_entities(message: str) -> list[str]:
@@ -269,7 +264,7 @@ def process_chat(
     repository.add_message(user_message, flush=True)
 
     recent_messages = fetch_recent_messages(db, conversation.id)
-    retrieved_chunks = fetch_relevant_chunks(db)
+    retrieved_chunks = retrieve_chunks(chat_input.message, top_k=MAX_RETRIEVED_CHUNKS, db=db)
     retrieved_chunks_count = len(retrieved_chunks)
 
     summary = build_summary(recent_messages)

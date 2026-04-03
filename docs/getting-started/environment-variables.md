@@ -13,6 +13,7 @@ JWT_SECRET=replace-with-secure-value
 
 LLM_PROVIDER=ollama
 OLLAMA_MODEL=llama3
+OLLAMA_EMBED_MODEL=nomic-embed-text
 OLLAMA_BASE_URL=http://localhost:11434
 OLLAMA_TIMEOUT_SECONDS=30
 
@@ -26,6 +27,7 @@ Notes:
 
 - `LLM_PROVIDER` currently supports `ollama`.
 - `OLLAMA_MODEL` must match a pulled model in Ollama.
+- `OLLAMA_EMBED_MODEL` must match a pulled embedding model (recommended: `nomic-embed-text`).
 - `TELEGRAM_WEBHOOK_SECRET` is optional but recommended for production.
 
 ## Frontend (`frontend/.env` or `frontend/.env.local`)
