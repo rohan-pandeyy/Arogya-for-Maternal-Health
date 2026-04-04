@@ -96,3 +96,5 @@ class ChatProcessResponse(BaseModel):
     summary: str
     key_entities: list[str] = Field(default_factory=list)
     retrieved_chunks: int
+    requires_google_auth: bool = False
+    auth_url: str | None = None

@@ -12,7 +12,7 @@ from app.services.chat_pipeline import process_chat
 def process_chat_use_case(
     db: Session,
     *,
-    email: str,
+    user_id: str,
     role: str | None,
     message: str,
     conversation_id: UUID | None = None,
@@ -20,7 +20,7 @@ def process_chat_use_case(
 ) -> dict[str, Any]:
     output = process_chat(
         db,
-        ChatInput(user_id=email, message=message, source="web"),
+        ChatInput(user_id=user_id, message=message, source="web"),
         role=role,
         conversation_id=conversation_id,
         title=title,
@@ -34,4 +34,6 @@ def process_chat_use_case(
         "summary": metadata.get("summary", ""),
         "key_entities": metadata.get("key_entities", []),
         "retrieved_chunks": metadata.get("retrieved_chunks", 0),
+        "requires_google_auth": bool(metadata.get("requires_google_auth", False)),
+        "auth_url": metadata.get("auth_url"),
     }

@@ -17,13 +17,13 @@ def process_chat(
     token_payload: dict = Depends(verify_jwt),
     db: Session = Depends(get_db),
 ) -> ChatProcessResponse:
-    email = token_payload.get("email")
-    if not email:
-        raise HTTPException(status_code=401, detail="Missing email in token")
+    user_id = token_payload.get("sub")
+    if not user_id:
+        raise HTTPException(status_code=401, detail="Missing user id in token")
 
     response = process_chat_use_case(
         db,
-        email=email,
+        user_id=str(user_id),
         role=token_payload.get("role"),
         message=payload.message,
         conversation_id=payload.conversation_id,

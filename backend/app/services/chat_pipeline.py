@@ -18,6 +18,7 @@ from app.memory.profile_extractor import extract_profile_updates
 from app.memory.profile_loader import get_user_profile
 from app.memory.profile_manager import update_user_profile
 from app.rag.retrieval import retrieve_chunks
+from app.services.google_token_service import get_google_credentials_for_user
 from app.models.db_models import (
     AgentAction,
     Conversation,
@@ -296,12 +297,18 @@ def process_chat(
     summary = build_summary(recent_messages)
     key_entities = extract_key_entities(chat_input.message)
     memory = upsert_memory(db, conversation.id, summary, key_entities)
+    action_response_metadata: dict[str, Any] = {}
 
     if intent == "action_request":
         try:
             extracted = extract_action(chat_input.message)
             action_name = str(extracted.get("action", "unknown"))
             action_params = extracted.get("parameters", {})
+            action_context: dict[str, Any] = {
+                "user_id": str(user.id),
+                "source": chat_input.source,
+                "google_credentials": get_google_credentials_for_user(db, str(user.id)),
+            }
             logger.info(
                 "Action extracted",
                 extra={
@@ -312,7 +319,7 @@ def process_chat(
                 },
             )
 
-            action_result = execute_action(action_name, action_params, str(user.id))
+            action_result = execute_action(action_name, action_params, action_context)
             logger.info(
                 "Action result",
                 extra={
@@ -323,6 +330,13 @@ def process_chat(
                     "conversation_id": str(conversation.id),
                 },
             )
+
+            if action_result.get("requires_google_auth"):
+                action_response_metadata = {
+                    "requires_google_auth": True,
+                    "auth_url": action_result.get("auth_url"),
+                }
+
             response_text = format_action_result(action_result)
         except ActionExtractionError:
             # If extraction fails, continue with normal conversational generation.
@@ -390,6 +404,7 @@ def process_chat(
             "key_entities": memory.key_entities or [],
             "retrieved_chunks": retrieved_chunks_count,
             "intent": intent,
+            **action_response_metadata,
         },
     )
 
