@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import httpx
+from pathlib import Path
 
 
 class TelegramClient:
@@ -27,5 +28,21 @@ class TelegramClient:
             },
             timeout=10.0,
         )
+        response.raise_for_status()
+        return response.json()
+
+    def send_voice_message(self, chat_id: str, voice_file_path: str, caption: str | None = None) -> dict:
+        payload: dict[str, str] = {"chat_id": chat_id}
+        if caption:
+            payload["caption"] = caption
+
+        with Path(voice_file_path).open("rb") as voice_file:
+            response = httpx.post(
+                f"{self._base_url}/sendVoice",
+                data=payload,
+                files={"voice": voice_file},
+                timeout=60.0,
+            )
+
         response.raise_for_status()
         return response.json()

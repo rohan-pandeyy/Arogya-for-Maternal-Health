@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 from time import perf_counter
 from uuid import UUID
 
@@ -20,6 +21,9 @@ from app.integrations.telegram.service import (
 from app.integrations.telegram.telegram_client import TelegramClient
 from app.models.schemas import ChatInput
 from app.services.chat_pipeline import process_chat
+from app.voice.stt import STTError, transcribe_audio
+from app.voice.telegram_audio import TelegramAudioError, download_voice_file
+from app.voice.tts import TTSError, text_to_speech
 
 logger = logging.getLogger(__name__)
 
@@ -65,6 +69,87 @@ def telegram_webhook(
         return {"ok": True, "ignored": "unsupported_update"}
 
     client = _require_telegram_client()
+
+    if parsed.voice_file_id:
+        voice_start = perf_counter()
+        local_voice_path: str | None = None
+        tts_path: str | None = None
+
+        try:
+            user_mapping = get_or_create_telegram_user_mapping(db, parsed.telegram_user_id)
+
+            local_voice_path = download_voice_file(parsed.voice_file_id)
+            transcription = transcribe_audio(local_voice_path)
+            logger.info(
+                "Transcribed Telegram voice message",
+                extra={
+                    "telegram_message_id": parsed.message_id,
+                    "telegram_user_id": parsed.telegram_user_id,
+                    "transcription": transcription,
+                },
+            )
+
+            conversation_id = get_conversation_id_for_chat(db, parsed.chat_id)
+            output = process_chat(
+                db,
+                ChatInput(
+                    user_id=str(user_mapping.user_id),
+                    message=transcription,
+                    source="telegram",
+                ),
+                conversation_id=conversation_id,
+                title="Telegram chat",
+            )
+
+            conversation_id_str = output.metadata.get("conversation_id")
+            if conversation_id_str:
+                upsert_chat_conversation_mapping(
+                    db,
+                    telegram_chat_id=parsed.chat_id,
+                    telegram_user_mapping_id=user_mapping.id,
+                    conversation_id=UUID(conversation_id_str),
+                )
+
+            try:
+                tts_path = text_to_speech(output.response_text)
+                client.send_voice_message(parsed.chat_id, tts_path)
+            except TTSError:
+                logger.exception(
+                    "Telegram TTS failed; sending text fallback",
+                    extra={"telegram_message_id": parsed.message_id},
+                )
+                client.send_text_message(parsed.chat_id, output.response_text)
+
+            processing_ms = round((perf_counter() - voice_start) * 1000, 2)
+            logger.info(
+                "Processed Telegram voice message",
+                extra={
+                    "telegram_update_id": parsed.update_id,
+                    "telegram_message_id": parsed.message_id,
+                    "telegram_user_id": parsed.telegram_user_id,
+                    "processing_time_ms": processing_ms,
+                },
+            )
+            return {"ok": True, "handled": "voice"}
+        except (TelegramAudioError, STTError):
+            logger.exception(
+                "Telegram voice processing failed before chat; sending text fallback",
+                extra={"telegram_update_id": parsed.update_id, "telegram_message_id": parsed.message_id},
+            )
+            client.send_text_message(parsed.chat_id, settings.TELEGRAM_FALLBACK_MESSAGE)
+            return {"ok": True, "error": "voice_processing_failed"}
+        except Exception:
+            logger.exception(
+                "Telegram voice processing failed",
+                extra={"telegram_update_id": parsed.update_id, "telegram_message_id": parsed.message_id},
+            )
+            client.send_text_message(parsed.chat_id, settings.TELEGRAM_FALLBACK_MESSAGE)
+            return {"ok": True, "error": "voice_processing_failed"}
+        finally:
+            if local_voice_path:
+                Path(local_voice_path).unlink(missing_ok=True)
+            if tts_path:
+                Path(tts_path).unlink(missing_ok=True)
 
     if not parsed.message_text:
         client.send_text_message(parsed.chat_id, settings.TELEGRAM_FALLBACK_MESSAGE)

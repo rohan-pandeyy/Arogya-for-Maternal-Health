@@ -27,6 +27,7 @@ class ParsedTelegramUpdate:
     telegram_user_id: str
     chat_id: str
     message_text: str | None
+    voice_file_id: str | None
 
 
 def is_start_command(message_text: str) -> bool:
@@ -53,6 +54,8 @@ def parse_telegram_update(update: dict) -> ParsedTelegramUpdate | None:
 
     text = message.get("text")
     normalized_text = text.strip() if isinstance(text, str) else None
+    voice = message.get("voice")
+    voice_file_id = voice.get("file_id") if isinstance(voice, dict) else None
 
     return ParsedTelegramUpdate(
         update_id=update.get("update_id"),
@@ -60,6 +63,7 @@ def parse_telegram_update(update: dict) -> ParsedTelegramUpdate | None:
         telegram_user_id=str(telegram_user_id_raw),
         chat_id=str(chat_id_raw),
         message_text=normalized_text,
+        voice_file_id=str(voice_file_id) if isinstance(voice_file_id, str) else None,
     )
 
 

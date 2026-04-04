@@ -28,6 +28,9 @@ class Settings:
     OLLAMA_EMBED_MODEL: str = os.getenv("OLLAMA_EMBED_MODEL", "nomic-embed-text")
     OLLAMA_BASE_URL: str = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
     OLLAMA_TIMEOUT_SECONDS: float = float(os.getenv("OLLAMA_TIMEOUT_SECONDS", "90"))
+    STT_MODEL_SIZE: str = os.getenv("STT_MODEL_SIZE", "base")
+    TTS_VOICE_NAME: str = os.getenv("TTS_VOICE_NAME", "")
+    TTS_RATE: int = int(os.getenv("TTS_RATE", "175"))
 
 
 settings = Settings()
