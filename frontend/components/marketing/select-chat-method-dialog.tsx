@@ -1,14 +1,7 @@
 "use client"
 
 import * as React from "react"
-import {
-  ArrowRight,
-  Check,
-  MessageCircle,
-  MessageSquareText,
-  MessagesSquare,
-  Send,
-} from "lucide-react"
+import { ArrowRight, Check } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -31,25 +24,30 @@ type SelectChatMethodDialogProps = {
 
 type ChatMethod = {
   label: string
-  icon: React.ReactNode
+  iconSrc: string
+  iconAlt: string
 }
 
 const chatMethods: ChatMethod[] = [
   {
     label: "Whatsapp",
-    icon: <MessageCircle data-icon="inline-start" />,
+    iconSrc: "https://upload.wikimedia.org/wikipedia/commons/6/6b/WhatsApp.svg",
+    iconAlt: "WhatsApp logo",
   },
   {
     label: "Telegram",
-    icon: <Send data-icon="inline-start" />,
+    iconSrc: "https://upload.wikimedia.org/wikipedia/commons/8/82/Telegram_logo.svg",
+    iconAlt: "Telegram logo",
   },
   {
     label: "iMessage",
-    icon: <MessageSquareText data-icon="inline-start" />,
+    iconSrc: "https://upload.wikimedia.org/wikipedia/commons/5/51/IMessage_logo.svg",
+    iconAlt: "iMessage logo",
   },
   {
     label: "Messenger",
-    icon: <MessagesSquare data-icon="inline-start" />,
+    iconSrc: "https://upload.wikimedia.org/wikipedia/commons/6/63/Facebook_Messenger_logo_2025.svg",
+    iconAlt: "Messenger logo",
   },
 ]
 
@@ -59,7 +57,37 @@ type ChatMethodRowProps = ChatMethod & {
   selected?: boolean
 }
 
-function ChatMethodRow({ label, icon, onSelect, disabled, selected }: ChatMethodRowProps) {
+type ChatMethodLogoProps = Pick<ChatMethod, "iconSrc" | "iconAlt"> & {
+  selected?: boolean
+}
+
+function ChatMethodLogo({ iconSrc, iconAlt, selected }: ChatMethodLogoProps) {
+  return (
+    <span
+      className={cn(
+        "flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full p-2 ring-1 ring-border",
+        selected && "ring-2 ring-primary/25"
+      )}
+    >
+      <img
+        alt={iconAlt}
+        className="size-full object-contain"
+        decoding="async"
+        loading="lazy"
+        src={iconSrc}
+      />
+    </span>
+  )
+}
+
+function ChatMethodRow({
+  label,
+  iconSrc,
+  iconAlt,
+  onSelect,
+  disabled,
+  selected,
+}: ChatMethodRowProps) {
   return (
     <Button
       type="button"
@@ -72,7 +100,7 @@ function ChatMethodRow({ label, icon, onSelect, disabled, selected }: ChatMethod
       onClick={() => onSelect?.(label)}
     >
       <span className="flex items-center gap-3">
-        <span className={cn("text-muted-foreground", selected && "text-primary")}>{icon}</span>
+        <ChatMethodLogo iconAlt={iconAlt} iconSrc={iconSrc} selected={selected} />
         <span className={cn("text-sm text-foreground", selected && "font-medium")}>
           {label}
         </span>
@@ -90,8 +118,8 @@ export function SelectChatMethodDialog({ children }: SelectChatMethodDialogProps
   const [selectedMethod, setSelectedMethod] = React.useState<string | null>(null)
   const [isLaunching, setIsLaunching] = React.useState(false)
 
-  async function handleSelectMethod(label: string) {
-    setSelectedMethod(label)
+  function handleSelectMethod(label: string) {
+    setSelectedMethod((current) => (current === label ? null : label))
   }
 
   async function handleLaunchSelectedMethod() {
@@ -172,4 +200,4 @@ export function SelectChatMethodDialog({ children }: SelectChatMethodDialogProps
       </DialogContent>
     </Dialog>
   )
-} 
+}
