@@ -5,7 +5,8 @@ from uuid import UUID
 
 from sqlalchemy.orm import Session
 
-from app.services.chat_pipeline import process_chat_message
+from app.models.schemas import ChatInput
+from app.services.chat_pipeline import process_chat
 
 
 def process_chat_use_case(
@@ -17,11 +18,20 @@ def process_chat_use_case(
     conversation_id: UUID | None = None,
     title: str | None = None,
 ) -> dict[str, Any]:
-    return process_chat_message(
+    output = process_chat(
         db,
-        email=email,
+        ChatInput(user_id=email, message=message, source="web"),
         role=role,
-        message=message,
         conversation_id=conversation_id,
         title=title,
     )
+    metadata = output.metadata
+    return {
+        "conversation_id": metadata.get("conversation_id", ""),
+        "message_id": metadata.get("message_id", ""),
+        "ai_message_id": metadata.get("ai_message_id", ""),
+        "response": output.response_text,
+        "summary": metadata.get("summary", ""),
+        "key_entities": metadata.get("key_entities", []),
+        "retrieved_chunks": metadata.get("retrieved_chunks", 0),
+    }

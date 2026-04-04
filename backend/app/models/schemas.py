@@ -1,4 +1,5 @@
 from datetime import date, datetime, timezone
+from typing import Literal
 from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -74,6 +75,17 @@ class ChatProcessRequest(BaseModel):
     message: str
     conversation_id: UUID | None = None
     title: str | None = None
+
+
+class ChatInput(BaseModel):
+    user_id: str
+    message: str
+    source: Literal["telegram", "web"]
+
+
+class ChatOutput(BaseModel):
+    response_text: str
+    metadata: dict = Field(default_factory=dict)
 
 
 class ChatProcessResponse(BaseModel):

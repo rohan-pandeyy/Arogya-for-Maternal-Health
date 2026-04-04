@@ -15,6 +15,7 @@ from app.models.db_models import (
     User,
 )
 from app.models.enums import MessageSender, UserRole
+from app.models.schemas import ChatInput, ChatOutput
 
 MAX_RECENT_MESSAGES = 8
 MAX_RETRIEVED_CHUNKS = 5
@@ -43,6 +44,21 @@ def get_or_create_user(db: Session, email: str, role: str | None) -> User:
     return user
 
 
+def resolve_user(db: Session, *, user_id: str, source: str, role: str | None) -> User:
+    repository = ChatRepository(db)
+
+    try:
+        internal_user_id = UUID(user_id)
+        existing = repository.get_user_by_id(internal_user_id)
+        if existing:
+            return existing
+    except ValueError:
+        pass
+
+    email = user_id if "@" in user_id else f"{source}_{user_id}@external.local"
+    return get_or_create_user(db, email=email, role=role)
+
+
 def load_conversation(
     db: Session,
     user_id: UUID,
@@ -52,7 +68,7 @@ def load_conversation(
     repository = ChatRepository(db)
 
     if conversation_id:
-        conversation = repository.get_conversation(conversation_id)
+        conversation = repository.get_conversation_for_user(conversation_id, user_id)
         if conversation:
             return conversation
 
@@ -183,6 +199,59 @@ def generate_response(message: str, summary: str, key_entities: list[str]) -> st
     return "Thanks for sharing. I have recorded this update and will use it for next steps."
 
 
+def process_chat(
+    db: Session,
+    chat_input: ChatInput,
+    *,
+    role: str | None = None,
+    conversation_id: UUID | None = None,
+    title: str | None = None,
+) -> ChatOutput:
+    repository = ChatRepository(db)
+
+    user = resolve_user(db, user_id=chat_input.user_id, source=chat_input.source, role=role)
+    conversation = load_conversation(db, user_id=user.id, conversation_id=conversation_id, title=title)
+
+    user_message = _build_user_message(conversation.id, chat_input.message)
+    repository.add_message(user_message, flush=True)
+
+    recent_messages = fetch_recent_messages(db, conversation.id)
+    retrieved_chunks_count = fetch_relevant_chunks(db)
+
+    summary = build_summary(recent_messages)
+    key_entities = extract_key_entities(chat_input.message)
+    memory = upsert_memory(db, conversation.id, summary, key_entities)
+
+    response_text = generate_response(chat_input.message, summary, key_entities)
+
+    ai_message = _build_ai_message(conversation.id, response_text, retrieved_chunks_count)
+    action = _build_action_log(
+        conversation_id=conversation.id,
+        message=chat_input.message,
+        response_text=response_text,
+        summary=summary,
+        key_entities=key_entities,
+        retrieved_chunks_count=retrieved_chunks_count,
+    )
+    repository.add_message(ai_message)
+    repository.add_action(action)
+
+    repository.commit()
+
+    return ChatOutput(
+        response_text=response_text,
+        metadata={
+            "source": chat_input.source,
+            "conversation_id": str(conversation.id),
+            "message_id": str(user_message.id),
+            "ai_message_id": str(ai_message.id),
+            "summary": memory.summary,
+            "key_entities": memory.key_entities or [],
+            "retrieved_chunks": retrieved_chunks_count,
+        },
+    )
+
+
 def process_chat_message(
     db: Session,
     *,
@@ -192,44 +261,20 @@ def process_chat_message(
     conversation_id: UUID | None = None,
     title: str | None = None,
 ) -> dict[str, Any]:
-    repository = ChatRepository(db)
-
-    user = get_or_create_user(db, email=email, role=role)
-    conversation = load_conversation(db, user_id=user.id, conversation_id=conversation_id, title=title)
-
-    user_message = _build_user_message(conversation.id, message)
-    repository.add_message(user_message, flush=True)
-
-    recent_messages = fetch_recent_messages(db, conversation.id)
-    retrieved_chunks_count = fetch_relevant_chunks(db)
-
-    summary = build_summary(recent_messages)
-    key_entities = extract_key_entities(message)
-    memory = upsert_memory(db, conversation.id, summary, key_entities)
-
-    response_text = generate_response(message, summary, key_entities)
-
-    ai_message = _build_ai_message(conversation.id, response_text, retrieved_chunks_count)
-    action = _build_action_log(
-        conversation_id=conversation.id,
-        message=message,
-        response_text=response_text,
-        summary=summary,
-        key_entities=key_entities,
-        retrieved_chunks_count=retrieved_chunks_count,
+    output = process_chat(
+        db,
+        ChatInput(user_id=email, message=message, source="web"),
+        role=role,
+        conversation_id=conversation_id,
+        title=title,
     )
-    repository.add_message(ai_message)
-    repository.add_action(action)
-
-    # Keep final transaction boundary unchanged: commit occurs once after all writes are staged.
-    repository.commit()
-
+    metadata = output.metadata
     return {
-        "conversation_id": str(conversation.id),
-        "message_id": str(user_message.id),
-        "ai_message_id": str(ai_message.id),
-        "response": response_text,
-        "summary": memory.summary,
-        "key_entities": memory.key_entities or [],
-        "retrieved_chunks": retrieved_chunks_count,
+        "conversation_id": metadata.get("conversation_id", ""),
+        "message_id": metadata.get("message_id", ""),
+        "ai_message_id": metadata.get("ai_message_id", ""),
+        "response": output.response_text,
+        "summary": metadata.get("summary", ""),
+        "key_entities": metadata.get("key_entities", []),
+        "retrieved_chunks": metadata.get("retrieved_chunks", 0),
     }

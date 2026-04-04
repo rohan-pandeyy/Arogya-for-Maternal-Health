@@ -7,6 +7,7 @@ from app.features.doctor_dashboard import http as doctor_dashboard
 from app.features.ingestion import http as ingestion
 from app.features.pregnancy_profiles import http as pregnancy_profiles
 from app.features.risk import http as risk
+from app.integrations.telegram import http as telegram
 
 api_router = APIRouter()
 api_router.include_router(health.router, tags=["Health"])
@@ -16,3 +17,4 @@ api_router.include_router(checkups.router, prefix="/checkups", tags=["Checkups"]
 api_router.include_router(ingestion.router, prefix="/ingestion", tags=["Data Ingestion"])
 api_router.include_router(risk.router, prefix="/risk", tags=["Risk Analysis"])
 api_router.include_router(doctor_dashboard.router, prefix="/doctor-dashboard", tags=["Doctor Dashboard"])
+api_router.include_router(telegram.router, prefix="/integrations/telegram", tags=["Telegram"])

@@ -69,6 +69,9 @@ class User(Base):
     verifications: Mapped[list["Verification"]] = relationship(
         "Verification", back_populates="user"
     )
+    telegram_mappings: Mapped[list["TelegramUserMapping"]] = relationship(
+        "TelegramUserMapping", back_populates="user"
+    )
     conversations: Mapped[list["Conversation"]] = relationship(
         "Conversation", back_populates="user"
     )
@@ -161,6 +164,56 @@ class Conversation(Base):
     )
     agent_actions: Mapped[list["AgentAction"]] = relationship(
         "AgentAction", back_populates="conversation"
+    )
+    telegram_conversation_mappings: Mapped[list["TelegramConversationMapping"]] = relationship(
+        "TelegramConversationMapping", back_populates="conversation"
+    )
+
+
+class TelegramUserMapping(Base):
+    __tablename__ = "telegram_user_mappings"
+
+    id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True, default=uuid4)
+    telegram_user_id: Mapped[str] = mapped_column(String(255), unique=True, nullable=False, index=True)
+    user_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    user: Mapped[User] = relationship("User", back_populates="telegram_mappings")
+    conversations: Mapped[list["TelegramConversationMapping"]] = relationship(
+        "TelegramConversationMapping", back_populates="telegram_user"
+    )
+
+
+class TelegramConversationMapping(Base):
+    __tablename__ = "telegram_conversation_mappings"
+
+    id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True, default=uuid4)
+    telegram_chat_id: Mapped[str] = mapped_column(String(255), unique=True, nullable=False, index=True)
+    telegram_user_mapping_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("telegram_user_mappings.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    conversation_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("conversations.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    telegram_user: Mapped[TelegramUserMapping] = relationship(
+        "TelegramUserMapping", back_populates="conversations"
+    )
+    conversation: Mapped[Conversation] = relationship(
+        "Conversation", back_populates="telegram_conversation_mappings"
     )
 
 

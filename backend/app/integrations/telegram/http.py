@@ -1,0 +1,106 @@
+from __future__ import annotations
+
+import logging
+from time import perf_counter
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from sqlalchemy.orm import Session
+
+from app.core.config import settings
+from app.db.deps import get_db
+from app.integrations.telegram.service import (
+    get_conversation_id_for_chat,
+    get_or_create_telegram_user_mapping,
+    parse_telegram_update,
+    upsert_chat_conversation_mapping,
+)
+from app.integrations.telegram.telegram_client import TelegramClient
+from app.models.schemas import ChatInput
+from app.services.chat_pipeline import process_chat
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter()
+
+
+def _require_telegram_client() -> TelegramClient:
+    if not settings.TELEGRAM_BOT_TOKEN:
+        raise HTTPException(status_code=503, detail="Telegram bot token is not configured")
+    return TelegramClient(settings.TELEGRAM_BOT_TOKEN, settings.TELEGRAM_API_BASE)
+
+
+@router.post("/webhook")
+def telegram_webhook(
+    payload: dict,
+    request: Request,
+    db: Session = Depends(get_db),
+) -> dict:
+    secret = settings.TELEGRAM_WEBHOOK_SECRET
+    if secret:
+        incoming_secret = request.headers.get("X-Telegram-Bot-Api-Secret-Token")
+        if incoming_secret != secret:
+            raise HTTPException(status_code=401, detail="Invalid Telegram webhook secret")
+
+    parsed = parse_telegram_update(payload)
+    if not parsed:
+        logger.warning("Unsupported Telegram update shape", extra={"update": payload})
+        return {"ok": True, "ignored": "unsupported_update"}
+
+    client = _require_telegram_client()
+
+    if not parsed.message_text:
+        client.send_text_message(parsed.chat_id, settings.TELEGRAM_FALLBACK_MESSAGE)
+        logger.info(
+            "Ignored empty Telegram message",
+            extra={"telegram_message_id": parsed.message_id, "telegram_chat_id": parsed.chat_id},
+        )
+        return {"ok": True, "ignored": "empty_message"}
+
+    try:
+        user_mapping = get_or_create_telegram_user_mapping(db, parsed.telegram_user_id)
+        conversation_id = get_conversation_id_for_chat(db, parsed.chat_id)
+
+        start = perf_counter()
+        output = process_chat(
+            db,
+            ChatInput(
+                user_id=str(user_mapping.user_id),
+                message=parsed.message_text,
+                source="telegram",
+            ),
+            conversation_id=conversation_id,
+            title="Telegram chat",
+        )
+        latency_ms = round((perf_counter() - start) * 1000, 2)
+
+        conversation_id_str = output.metadata.get("conversation_id")
+        if conversation_id_str:
+            upsert_chat_conversation_mapping(
+                db,
+                telegram_chat_id=parsed.chat_id,
+                telegram_user_mapping_id=user_mapping.id,
+                conversation_id=UUID(conversation_id_str),
+            )
+
+        client.send_text_message(parsed.chat_id, output.response_text)
+
+        logger.info(
+            "Processed Telegram message",
+            extra={
+                "telegram_update_id": parsed.update_id,
+                "telegram_message_id": parsed.message_id,
+                "telegram_user_id": parsed.telegram_user_id,
+                "internal_user_id": str(user_mapping.user_id),
+                "conversation_id": conversation_id_str,
+                "pipeline_latency_ms": latency_ms,
+            },
+        )
+        return {"ok": True}
+    except Exception:
+        logger.exception(
+            "Telegram processing failed",
+            extra={"telegram_update_id": parsed.update_id, "telegram_message_id": parsed.message_id},
+        )
+        client.send_text_message(parsed.chat_id, settings.TELEGRAM_FALLBACK_MESSAGE)
+        return {"ok": True, "error": "processing_failed"}

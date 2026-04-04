@@ -20,6 +20,34 @@ depends_on = None
 
 
 def upgrade() -> None:
+    bind = op.get_bind()
+
+    user_role_enum = postgresql.ENUM(
+        "admin",
+        "hospital",
+        "doctor",
+        "patient",
+        name="user_role",
+        create_type=False,
+    )
+    conversation_status_enum = postgresql.ENUM(
+        "active",
+        "archived",
+        name="conversation_status",
+        create_type=False,
+    )
+    message_sender_enum = postgresql.ENUM(
+        "user",
+        "ai",
+        "doctor",
+        name="message_sender",
+        create_type=False,
+    )
+
+    user_role_enum.create(bind, checkfirst=True)
+    conversation_status_enum.create(bind, checkfirst=True)
+    message_sender_enum.create(bind, checkfirst=True)
+
     op.execute("CREATE EXTENSION IF NOT EXISTS vector")
 
     op.create_table(
@@ -29,7 +57,7 @@ def upgrade() -> None:
         sa.Column("password_hash", sa.String(length=255), nullable=False),
         sa.Column(
             "role",
-            sa.Enum("admin", "hospital", "doctor", "patient", name="user_role"),
+            user_role_enum,
             nullable=False,
         ),
         sa.Column("created_by_id", postgresql.UUID(as_uuid=True), nullable=True),
@@ -140,7 +168,7 @@ def upgrade() -> None:
         sa.Column("title", sa.String(length=255), nullable=True),
         sa.Column(
             "status",
-            sa.Enum("active", "archived", name="conversation_status"),
+            conversation_status_enum,
             server_default=sa.text("'active'"),
             nullable=False,
         ),
@@ -239,7 +267,7 @@ def upgrade() -> None:
         sa.Column("id", postgresql.UUID(as_uuid=True), nullable=False),
         sa.Column("conversation_id", postgresql.UUID(as_uuid=True), nullable=False),
         sa.Column(
-            "sender", sa.Enum("user", "ai", "doctor", name="message_sender"), nullable=False
+            "sender", message_sender_enum, nullable=False
         ),
         sa.Column("content", sa.Text(), nullable=False),
         sa.Column("metadata", postgresql.JSONB(astext_type=sa.Text()), nullable=True),
@@ -278,6 +306,30 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    bind = op.get_bind()
+
+    user_role_enum = postgresql.ENUM(
+        "admin",
+        "hospital",
+        "doctor",
+        "patient",
+        name="user_role",
+        create_type=False,
+    )
+    conversation_status_enum = postgresql.ENUM(
+        "active",
+        "archived",
+        name="conversation_status",
+        create_type=False,
+    )
+    message_sender_enum = postgresql.ENUM(
+        "user",
+        "ai",
+        "doctor",
+        name="message_sender",
+        create_type=False,
+    )
+
     op.drop_index("ix_document_chunks_document_id", table_name="document_chunks")
     op.drop_table("document_chunks")
 
@@ -309,5 +361,9 @@ def downgrade() -> None:
     op.drop_index("ix_users_created_by_id", table_name="users")
     op.drop_index("ix_users_email", table_name="users")
     op.drop_table("users")
+
+    message_sender_enum.drop(bind, checkfirst=True)
+    conversation_status_enum.drop(bind, checkfirst=True)
+    user_role_enum.drop(bind, checkfirst=True)
 
     op.execute("DROP EXTENSION IF EXISTS vector")

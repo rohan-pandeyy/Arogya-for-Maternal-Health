@@ -22,12 +22,20 @@ class ChatRepository:
     def get_user_by_email(self, email: str) -> User | None:
         return self._db.execute(select(User).where(User.email == email)).scalar_one_or_none()
 
+    def get_user_by_id(self, user_id: UUID) -> User | None:
+        return self._db.get(User, user_id)
+
     def add_user(self, user: User) -> None:
         self._db.add(user)
         self._db.flush()
 
     def get_conversation(self, conversation_id: UUID) -> Conversation | None:
         return self._db.get(Conversation, conversation_id)
+
+    def get_conversation_for_user(self, conversation_id: UUID, user_id: UUID) -> Conversation | None:
+        return self._db.execute(
+            select(Conversation).where(Conversation.id == conversation_id, Conversation.user_id == user_id)
+        ).scalar_one_or_none()
 
     def add_conversation(self, conversation: Conversation) -> None:
         self._db.add(conversation)
