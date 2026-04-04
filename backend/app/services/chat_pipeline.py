@@ -12,6 +12,9 @@ from app.features.chat.repositories import ChatRepository
 from app.core.config import settings
 from app.llm.ollama_client import OllamaClientError, generate_response as generate_ollama_response
 from app.llm.prompt_builder import build_prompt
+from app.memory.profile_extractor import extract_profile_updates
+from app.memory.profile_loader import get_user_profile
+from app.memory.profile_manager import update_user_profile
 from app.rag.retrieval import retrieve_chunks
 from app.models.db_models import (
     AgentAction,
@@ -205,6 +208,7 @@ def generate_ai_response(
     summary: str,
     retrieved_chunks: list[str],
     recent_messages: list[Message],
+    user_profile: dict,
     key_entities: list[str],
 ) -> str:
     if settings.LLM_PROVIDER.lower() != "ollama":
@@ -216,6 +220,7 @@ def generate_ai_response(
         memory=summary,
         retrieved_chunks=retrieved_chunks,
         recent_messages=recent_messages,
+        user_profile=user_profile,
     )
 
     started_at = perf_counter()
@@ -266,6 +271,7 @@ def process_chat(
     recent_messages = fetch_recent_messages(db, conversation.id)
     retrieved_chunks = retrieve_chunks(chat_input.message, top_k=MAX_RETRIEVED_CHUNKS, db=db)
     retrieved_chunks_count = len(retrieved_chunks)
+    user_profile = get_user_profile(str(user.id), db=db)
 
     summary = build_summary(recent_messages)
     key_entities = extract_key_entities(chat_input.message)
@@ -276,8 +282,17 @@ def process_chat(
         summary=summary,
         retrieved_chunks=retrieved_chunks,
         recent_messages=recent_messages,
+        user_profile=user_profile,
         key_entities=key_entities,
     )
+
+    try:
+        profile_updates = extract_profile_updates(chat_input.message)
+        if profile_updates:
+            update_user_profile(str(user.id), profile_updates, db=db)
+    except Exception:
+        # Profile extraction/update must never block chat flow.
+        logger.debug("Profile update skipped due to extraction error", exc_info=True)
 
     ai_message = _build_ai_message(conversation.id, response_text, retrieved_chunks_count)
     action = _build_action_log(

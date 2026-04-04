@@ -9,6 +9,10 @@ SYSTEM_INSTRUCTION = (
     "Only answer using the provided context. If unsure, say you don't know."
 )
 
+MAX_RECENT_MESSAGE_CHARS = 280
+MAX_CHUNK_CHARS = 420
+FALLBACK_SNIPPET = "I am having trouble generating a detailed response right now"
+
 
 def _format_recent_messages(recent_messages: list[Message]) -> str:
     if not recent_messages:
@@ -18,16 +22,22 @@ def _format_recent_messages(recent_messages: list[Message]) -> str:
     for message in recent_messages:
         sender = message.sender.value.upper()
         content = message.content.strip().replace("\n", " ")
+
+        # Avoid feeding fallback boilerplate back into the model to prevent repetition loops.
+        if sender == "AI" and FALLBACK_SNIPPET in content:
+            continue
+
+        content = content[:MAX_RECENT_MESSAGE_CHARS]
         lines.append(f"- {sender}: {content}")
 
-    return "\n".join(lines)
+    return "\n".join(lines) if lines else "(no previous messages)"
 
 
 def _format_chunks(retrieved_chunks: list[str]) -> str:
     if not retrieved_chunks:
         return "(no retrieved knowledge chunks)"
 
-    lines = [f"- {chunk.strip()}" for chunk in retrieved_chunks if chunk.strip()]
+    lines = [f"- {chunk.strip()[:MAX_CHUNK_CHARS]}" for chunk in retrieved_chunks if chunk.strip()]
     return "\n".join(lines) if lines else "(no retrieved knowledge chunks)"
 
 
@@ -36,11 +46,22 @@ def build_prompt(
     memory: str,
     retrieved_chunks: list[str],
     recent_messages: list[Message],
+    user_profile: dict,
 ) -> str:
     memory_text = memory.strip() if memory and memory.strip() else "(no memory summary yet)"
+    profile = user_profile or {}
+    profile_stage = profile.get("pregnancy_stage") or "unknown"
+    profile_weeks = profile.get("weeks_pregnant")
+    profile_symptoms = profile.get("symptoms") or []
+    symptoms_text = ", ".join(profile_symptoms) if profile_symptoms else "none recorded"
+    weeks_text = str(profile_weeks) if isinstance(profile_weeks, int) else "unknown"
 
     return (
         f"SYSTEM INSTRUCTION:\n{SYSTEM_INSTRUCTION}\n\n"
+        "USER PROFILE:\n"
+        f"- pregnancy_stage: {profile_stage}\n"
+        f"- weeks_pregnant: {weeks_text}\n"
+        f"- symptoms: {symptoms_text}\n\n"
         f"CONVERSATION MEMORY SUMMARY:\n{memory_text}\n\n"
         f"RETRIEVED KNOWLEDGE CHUNKS:\n{_format_chunks(retrieved_chunks)}\n\n"
         f"RECENT CONVERSATION:\n{_format_recent_messages(recent_messages)}\n\n"

@@ -16,7 +16,7 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import JSONB, UUID as PG_UUID
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -71,6 +71,9 @@ class User(Base):
     )
     telegram_mappings: Mapped[list["TelegramUserMapping"]] = relationship(
         "TelegramUserMapping", back_populates="user"
+    )
+    health_profile: Mapped["UserHealthProfile | None"] = relationship(
+        "UserHealthProfile", back_populates="user", uselist=False
     )
     conversations: Mapped[list["Conversation"]] = relationship(
         "Conversation", back_populates="user"
@@ -215,6 +218,29 @@ class TelegramConversationMapping(Base):
     conversation: Mapped[Conversation] = relationship(
         "Conversation", back_populates="telegram_conversation_mappings"
     )
+
+
+class UserHealthProfile(Base):
+    __tablename__ = "user_health_profiles"
+
+    id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True, default=uuid4)
+    user_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+        index=True,
+    )
+    pregnancy_stage: Mapped[str | None] = mapped_column(Text, nullable=True)
+    weeks_pregnant: Mapped[int | None] = mapped_column(nullable=True)
+    symptoms: Mapped[list[str] | None] = mapped_column(ARRAY(Text), nullable=True)
+    medical_flags: Mapped[list[str] | None] = mapped_column(ARRAY(Text), nullable=True)
+    preferences: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
+    )
+
+    user: Mapped[User] = relationship("User", back_populates="health_profile")
 
 
 class Message(Base):
