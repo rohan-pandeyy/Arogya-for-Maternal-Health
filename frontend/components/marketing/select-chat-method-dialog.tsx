@@ -3,6 +3,7 @@
 import * as React from "react"
 import {
   ArrowRight,
+  Check,
   MessageCircle,
   MessageSquareText,
   MessagesSquare,
@@ -22,6 +23,7 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Separator } from "@/components/ui/separator"
+import { cn } from "@/lib/utils"
 
 type SelectChatMethodDialogProps = {
   children: React.ReactNode
@@ -54,31 +56,46 @@ const chatMethods: ChatMethod[] = [
 type ChatMethodRowProps = ChatMethod & {
   onSelect?: (label: string) => void
   disabled?: boolean
+  selected?: boolean
 }
 
-function ChatMethodRow({ label, icon, onSelect, disabled }: ChatMethodRowProps) {
+function ChatMethodRow({ label, icon, onSelect, disabled, selected }: ChatMethodRowProps) {
   return (
     <Button
       type="button"
       variant="ghost"
       disabled={disabled}
-      className="h-auto w-full justify-between rounded-md px-3 py-3 font-normal"
+      className={cn(
+        "h-auto w-full justify-between rounded-md px-3 py-3 font-normal transition-colors",
+        selected && "border border-primary/20 bg-primary/10 shadow-none hover:bg-primary/15"
+      )}
       onClick={() => onSelect?.(label)}
     >
       <span className="flex items-center gap-3">
-        <span className="text-muted-foreground">{icon}</span>
-        <span className="text-sm text-foreground">{label}</span>
+        <span className={cn("text-muted-foreground", selected && "text-primary")}>{icon}</span>
+        <span className={cn("text-sm text-foreground", selected && "font-medium")}>
+          {label}
+        </span>
       </span>
-      <ArrowRight data-icon="inline-end" />
+      {selected ? (
+        <Check data-icon="inline-end" className="text-primary" />
+      ) : (
+        <ArrowRight data-icon="inline-end" className="opacity-40" />
+      )}
     </Button>
   )
 }
 
 export function SelectChatMethodDialog({ children }: SelectChatMethodDialogProps) {
-  const [isOpeningTelegram, setIsOpeningTelegram] = React.useState(false)
+  const [selectedMethod, setSelectedMethod] = React.useState<string | null>(null)
+  const [isLaunching, setIsLaunching] = React.useState(false)
 
   async function handleSelectMethod(label: string) {
-    if (label !== "Telegram") {
+    setSelectedMethod(label)
+  }
+
+  async function handleLaunchSelectedMethod() {
+    if (selectedMethod !== "Telegram") {
       return
     }
 
@@ -88,17 +105,14 @@ export function SelectChatMethodDialog({ children }: SelectChatMethodDialogProps
       return
     }
 
-    setIsOpeningTelegram(true)
+    setIsLaunching(true)
     try {
       const normalizedBase = apiBaseUrl.replace(/\/$/, "")
       const botLinkPath = normalizedBase.endsWith("/api/v1")
         ? `${normalizedBase}/integrations/telegram/bot-link`
         : `${normalizedBase}/api/v1/integrations/telegram/bot-link`
 
-      const response = await fetch(
-        botLinkPath,
-        { cache: "no-store" }
-      )
+      const response = await fetch(botLinkPath, { cache: "no-store" })
 
       if (!response.ok) {
         throw new Error("Unable to load Telegram bot link")
@@ -109,11 +123,11 @@ export function SelectChatMethodDialog({ children }: SelectChatMethodDialogProps
         throw new Error("Telegram bot link is missing")
       }
 
-      window.location.assign(payload.url)
+      window.open(payload.url, "_blank", "noopener,noreferrer")
     } catch {
       window.alert("Unable to open Telegram right now. Please try again.")
     } finally {
-      setIsOpeningTelegram(false)
+      setIsLaunching(false)
     }
   }
 
@@ -136,7 +150,7 @@ export function SelectChatMethodDialog({ children }: SelectChatMethodDialogProps
               <ChatMethodRow
                 key={method.label}
                 {...method}
-                disabled={isOpeningTelegram && method.label === "Telegram"}
+                selected={selectedMethod === method.label}
                 onSelect={handleSelectMethod}
               />
             ))}
@@ -147,11 +161,15 @@ export function SelectChatMethodDialog({ children }: SelectChatMethodDialogProps
           <DialogClose asChild>
             <Button variant="outline">Cancel</Button>
           </DialogClose>
-          <DialogClose asChild>
-            <Button type="button">Save changes</Button>
-          </DialogClose>
+          <Button
+            type="button"
+            disabled={selectedMethod !== "Telegram" || isLaunching}
+            onClick={handleLaunchSelectedMethod}
+          >
+            Select Chat Method
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
   )
-}
+} 
