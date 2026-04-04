@@ -25,7 +25,14 @@ def _parse_event_datetime(value: str) -> datetime:
     return parsed
 
 
-def create_event(title: str, datetime: str, description: str):
+def create_event(
+    title: str,
+    datetime: str,
+    description: str,
+    *,
+    credentials: dict | None = None,
+    allow_service_account_fallback: bool = False,
+):
     if not title.strip():
         raise CalendarActionError("title is required")
 
@@ -46,7 +53,13 @@ def create_event(title: str, datetime: str, description: str):
     }
 
     try:
-        service = get_calendar_service()
+        if credentials is not None:
+            service = get_calendar_service(credentials=credentials)
+        elif allow_service_account_fallback:
+            service = get_calendar_service()
+        else:
+            raise CalendarActionError("User Google credentials are required")
+
         created_event = (
             service.events()
             .insert(calendarId=settings.GOOGLE_CALENDAR_ID, body=event_body)

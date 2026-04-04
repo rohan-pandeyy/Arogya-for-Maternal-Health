@@ -26,6 +26,9 @@ def format_action_result(result: dict) -> str:
             return f"{base} View it here: {event_link.strip()}"
         return base
 
+    if action == "create_reminder" and bool(result.get("requires_google_auth")):
+        return "Please connect your Google account first, then retry your reminder request."
+
     message = result.get("message")
     if isinstance(message, str) and message.strip():
         return message.strip()
