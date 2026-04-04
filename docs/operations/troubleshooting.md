@@ -19,6 +19,23 @@ Checks:
 4. `OLLAMA_MODEL` matches pulled model name.
 5. backend can reach `OLLAMA_BASE_URL`.
 
+## Intent routing looks wrong
+
+Checks:
+
+1. Verify `app/intent/classifier.py` returns only allowed intents.
+2. Confirm model is available in Ollama (`ollama list`).
+3. Ensure classification prompt is not returning extra explanation text.
+4. Check pipeline logs for detected `intent` and `message`.
+5. If classifier output is invalid, system defaults to `info_query` by design.
+
+Quick check:
+
+```powershell
+cd backend
+python -c "from app.intent.classifier import classify_intent; print(classify_intent('I am having bleeding and headache'))"
+```
+
 ## Ingestion inserts 0 chunks
 
 Checks:

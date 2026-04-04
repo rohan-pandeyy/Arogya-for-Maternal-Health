@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.features.chat.repositories import ChatRepository
 from app.core.config import settings
+from app.intent.classifier import classify_intent
 from app.llm.ollama_client import OllamaClientError, generate_response as generate_ollama_response
 from app.llm.prompt_builder import build_prompt
 from app.memory.profile_extractor import extract_profile_updates
@@ -31,6 +32,10 @@ MAX_RETRIEVED_CHUNKS = 5
 FALLBACK_RESPONSE = (
     "I am having trouble generating a detailed response right now. "
     "Please try again in a moment. If this is urgent, contact your doctor immediately."
+)
+ACTION_REQUEST_PLACEHOLDER = (
+    "I understood this as an action request. "
+    "Action execution is not enabled yet, but I can still provide guidance if you describe what you need."
 )
 
 logger = logging.getLogger(__name__)
@@ -174,6 +179,7 @@ def _build_action_log(
     summary: str,
     key_entities: list[str],
     retrieved_chunks_count: int,
+    intent: str,
 ) -> AgentAction:
     return AgentAction(
         id=uuid4(),
@@ -183,6 +189,7 @@ def _build_action_log(
             "message": message,
             "conversation_id": str(conversation_id),
             "retrieved_chunks": retrieved_chunks_count,
+            "intent": intent,
         },
         output={
             "response": response_text,
@@ -209,6 +216,7 @@ def generate_ai_response(
     retrieved_chunks: list[str],
     recent_messages: list[Message],
     user_profile: dict,
+    intent: str,
     key_entities: list[str],
 ) -> str:
     if settings.LLM_PROVIDER.lower() != "ollama":
@@ -221,6 +229,7 @@ def generate_ai_response(
         retrieved_chunks=retrieved_chunks,
         recent_messages=recent_messages,
         user_profile=user_profile,
+        intent=intent,
     )
 
     started_at = perf_counter()
@@ -269,7 +278,21 @@ def process_chat(
     repository.add_message(user_message, flush=True)
 
     recent_messages = fetch_recent_messages(db, conversation.id)
-    retrieved_chunks = retrieve_chunks(chat_input.message, top_k=MAX_RETRIEVED_CHUNKS, db=db)
+    intent = classify_intent(chat_input.message)
+    intent_confidence: float | None = None
+    logger.info(
+        "Intent classified",
+        extra={
+            "intent": intent,
+            "message": chat_input.message,
+            "confidence": intent_confidence,
+        },
+    )
+
+    if intent in {"info_query", "symptom_check"}:
+        retrieved_chunks = retrieve_chunks(chat_input.message, top_k=MAX_RETRIEVED_CHUNKS, db=db)
+    else:
+        retrieved_chunks = []
     retrieved_chunks_count = len(retrieved_chunks)
     user_profile = get_user_profile(str(user.id), db=db)
 
@@ -277,14 +300,18 @@ def process_chat(
     key_entities = extract_key_entities(chat_input.message)
     memory = upsert_memory(db, conversation.id, summary, key_entities)
 
-    response_text = generate_ai_response(
-        message=chat_input.message,
-        summary=summary,
-        retrieved_chunks=retrieved_chunks,
-        recent_messages=recent_messages,
-        user_profile=user_profile,
-        key_entities=key_entities,
-    )
+    if intent == "action_request":
+        response_text = ACTION_REQUEST_PLACEHOLDER
+    else:
+        response_text = generate_ai_response(
+            message=chat_input.message,
+            summary=summary,
+            retrieved_chunks=retrieved_chunks,
+            recent_messages=recent_messages,
+            user_profile=user_profile,
+            intent=intent,
+            key_entities=key_entities,
+        )
 
     try:
         profile_updates = extract_profile_updates(chat_input.message)
@@ -302,8 +329,10 @@ def process_chat(
         summary=summary,
         key_entities=key_entities,
         retrieved_chunks_count=retrieved_chunks_count,
+        intent=intent,
     )
     repository.add_message(ai_message)
+    ai_message.metadata_ = {"retrieved_chunks": retrieved_chunks_count, "intent": intent}
     repository.add_action(action)
 
     repository.commit()
@@ -318,6 +347,7 @@ def process_chat(
             "summary": memory.summary,
             "key_entities": memory.key_entities or [],
             "retrieved_chunks": retrieved_chunks_count,
+            "intent": intent,
         },
     )
 

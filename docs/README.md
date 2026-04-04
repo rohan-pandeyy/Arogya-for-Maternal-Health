@@ -15,6 +15,7 @@ This directory contains setup, integration, and operations documentation for the
   - `telegram.md`: Telegram bot, webhook, and local development flow.
   - `ollama.md`: local LLM setup with Ollama.
   - `rag.md`: ingestion, embeddings, and retrieval workflow.
+  - `intent-routing.md`: intent classification and route behavior.
 - `operations/`
   - `database-migrations.md`: Alembic migration workflow.
   - `troubleshooting.md`: common issues and fixes.
@@ -30,7 +31,8 @@ This directory contains setup, integration, and operations documentation for the
 5. `getting-started/quickstart.md`
 6. `integrations/ollama.md`
 7. `integrations/rag.md`
-8. `integrations/telegram.md`
+8. `integrations/intent-routing.md`
+9. `integrations/telegram.md`
 
 ## Project Root Layout
 

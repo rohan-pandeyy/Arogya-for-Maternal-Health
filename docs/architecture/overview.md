@@ -15,10 +15,13 @@
 2. Input is converted to `ChatInput`.
 3. `chat_pipeline.process_chat` runs:
    - resolve user and conversation
+   - classify intent (`info_query`, `symptom_check`, `action_request`, `casual`)
    - store user message (except Telegram `/start` command)
-   - retrieve top relevant document chunks using vector search
-   - build memory/context and grounded prompt
-   - generate AI response (Ollama)
+   - route behavior by intent:
+     - `info_query`: retrieve chunks + LLM
+     - `symptom_check`: retrieve chunks + LLM + safety instruction
+     - `action_request`: static placeholder response
+     - `casual`: no retrieval + simple prompt
    - store AI message and action logs
 4. Transport handler sends `ChatOutput.response_text` back to channel.
 
@@ -27,4 +30,5 @@
 - Telegram-specific parsing and outbound API calls live in `app/integrations/telegram/`.
 - LLM-specific logic lives in `app/llm/`.
 - RAG logic lives in `app/rag/`.
+- Intent routing logic lives in `app/intent/`.
 - Pipeline remains reusable across channels.
