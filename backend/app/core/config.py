@@ -7,6 +7,13 @@ from dotenv import load_dotenv
 load_dotenv()
 
 
+def _env_bool(name: str, default: bool) -> bool:
+    value = os.getenv(name)
+    if value is None:
+        return default
+    return value.strip().lower() in {"1", "true", "yes", "on"}
+
+
 @dataclass(frozen=True)
 class Settings:
     APP_NAME: str = os.getenv("APP_NAME", "Arogya Maternal Health API")
@@ -30,6 +37,17 @@ class Settings:
     OLLAMA_TIMEOUT_SECONDS: float = float(os.getenv("OLLAMA_TIMEOUT_SECONDS", "90"))
     GOOGLE_CREDENTIALS_FILE: str = os.getenv("GOOGLE_CREDENTIALS_FILE", "credentials.json")
     GOOGLE_CALENDAR_ID: str = os.getenv("GOOGLE_CALENDAR_ID", "primary")
+    GOOGLE_CLIENT_ID: str = os.getenv("GOOGLE_CLIENT_ID", "")
+    GOOGLE_CLIENT_SECRET: str = os.getenv("GOOGLE_CLIENT_SECRET", "")
+    GOOGLE_OAUTH_REDIRECT_URI: str = os.getenv(
+        "GOOGLE_OAUTH_REDIRECT_URI", "http://localhost:8000/api/v1/integrations/google/callback"
+    )
+    GOOGLE_OAUTH_SCOPE: str = os.getenv(
+        "GOOGLE_OAUTH_SCOPE", "https://www.googleapis.com/auth/calendar.events"
+    )
+    GOOGLE_OAUTH_STATE_TTL_SECONDS: int = int(os.getenv("GOOGLE_OAUTH_STATE_TTL_SECONDS", "900"))
+    FRONTEND_BASE_URL: str = os.getenv("FRONTEND_BASE_URL", "http://localhost:3000")
+    GOOGLE_ALLOW_SERVICE_ACCOUNT_FALLBACK: bool = _env_bool("GOOGLE_ALLOW_SERVICE_ACCOUNT_FALLBACK", False)
     STT_MODEL_SIZE: str = os.getenv("STT_MODEL_SIZE", "base")
     TTS_VOICE_NAME: str = os.getenv("TTS_VOICE_NAME", "")
     TTS_RATE: int = int(os.getenv("TTS_RATE", "175"))
