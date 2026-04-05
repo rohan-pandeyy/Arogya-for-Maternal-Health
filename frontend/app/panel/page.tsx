@@ -22,7 +22,7 @@ export default async function PanelPage() {
   const role = getRoleFromEmail(primaryEmail ?? "")
 
   return (
-    <main className="mx-auto flex min-h-[calc(100svh-57px)] w-full max-w-4xl flex-col gap-4 px-6 py-10">
+    <main className="mx-auto flex min-h-[calc(100svh-57px)] w-full max-w-4xl flex-col gap-4 px-4 py-8 sm:px-6 sm:py-10">
       <h1 className="text-2xl font-semibold">{role === "doctor" ? "Doctor Panel" : "Patient Panel"}</h1>
       <p className="text-muted-foreground">
         Auto-routed using signed-in email: <span className="font-mono">{primaryEmail ?? "unknown"}</span>

@@ -1,20 +1,25 @@
+import Image from "next/image"
 import Link from "next/link"
 
 export function AppHeaderBrand() {
   return (
     <Link
       aria-label="Arogya for Maternal Health"
-      className="flex shrink-0 items-center gap-2"
+      className="flex min-w-0 items-center gap-2"
       href="/"
     >
-      <img
+      <Image
         alt=""
         aria-hidden="true"
-        className="h-8 w-auto shrink-0 transform translate-y-1"
+        className="h-8 w-auto shrink-0 translate-y-1"
         src="/ArogyaBrandName.svg"
+        width={160}
+        height={40}
       />
-      <span className="font-[satisfy] text-lg leading-none italic">for</span>
-      <span className="text-lg font-medium leading-none text-foreground">
+      <span className="hidden text-lg leading-none italic font-[satisfy] sm:inline">
+        for
+      </span>
+      <span className="hidden min-w-0 truncate text-lg font-medium leading-none text-foreground sm:inline">
         Maternal Health
       </span>
     </Link>

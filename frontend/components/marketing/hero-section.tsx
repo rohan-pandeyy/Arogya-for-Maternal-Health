@@ -146,14 +146,14 @@ export function HeroSection() {
           className="mt-12 flex w-full flex-col gap-4 sm:mt-14"
           aria-label="Testimonials from mothers"
         >
-          <div className="flex w-full items-center justify-between gap-3">
+          <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
             <h2 className="flex items-center gap-2 text-left text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
               <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-[#00bf63]" />
               What Mothers Say
             </h2>
 
             <Link
-              className="whitespace-nowrap text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+              className="whitespace-nowrap text-sm font-medium text-muted-foreground transition-colors hover:text-foreground sm:self-auto"
               href="/testimonies"
             >
               View all -&gt;

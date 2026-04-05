@@ -89,7 +89,7 @@ export function SignupForm({
               required
             />
           </Field>
-          <Field className="grid grid-cols-2 gap-4">
+          <Field className="grid gap-4 sm:grid-cols-2">
             <Field>
               <FieldLabel htmlFor="password">Password</FieldLabel>
               <Input
@@ -124,7 +124,7 @@ export function SignupForm({
           <FieldSeparator className="*:data-[slot=field-separator-content]:bg-card">
             Or continue with
           </FieldSeparator>
-          <Field className="grid grid-cols-3 gap-4">
+          <Field className="grid gap-4 sm:grid-cols-3">
             <Button variant="outline" type="button">
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
                 <path
