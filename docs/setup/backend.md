@@ -28,6 +28,13 @@ Minimum required keys:
 - `OLLAMA_MODEL`
 - `OLLAMA_BASE_URL`
 
+For reminder creation with Google Calendar, also set:
+
+- `GOOGLE_CREDENTIALS_FILE`
+- `GOOGLE_CALENDAR_ID`
+
+Refer to `docs/integrations/google-calendar.md` for full setup and troubleshooting.
+
 ## Database Migration
 
 ```powershell

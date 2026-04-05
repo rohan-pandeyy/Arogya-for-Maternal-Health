@@ -21,6 +21,9 @@ TELEGRAM_BOT_TOKEN=replace-with-bot-token
 TELEGRAM_API_BASE=https://api.telegram.org
 TELEGRAM_WEBHOOK_SECRET=
 TELEGRAM_FALLBACK_MESSAGE=I can only process text messages right now. Please send a text message.
+
+GOOGLE_CREDENTIALS_FILE=credentials.json
+GOOGLE_CALENDAR_ID=primary
 ```
 
 Notes:
@@ -29,6 +32,8 @@ Notes:
 - `OLLAMA_MODEL` must match a pulled model in Ollama.
 - `OLLAMA_EMBED_MODEL` must match a pulled embedding model (recommended: `nomic-embed-text`).
 - `TELEGRAM_WEBHOOK_SECRET` is optional but recommended for production.
+- `GOOGLE_CREDENTIALS_FILE` should point to your service account key file.
+- `GOOGLE_CALENDAR_ID` can be `primary` or a specific shared calendar ID.
 
 ## Frontend (`frontend/.env` or `frontend/.env.local`)
 

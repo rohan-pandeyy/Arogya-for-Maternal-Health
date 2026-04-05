@@ -13,6 +13,7 @@ This directory contains setup, integration, and operations documentation for the
   - `frontend.md`: frontend installation and run steps.
 - `integrations/`
   - `telegram.md`: Telegram bot, webhook, and local development flow.
+  - `google-calendar.md`: Google service account setup and reminder troubleshooting.
   - `ollama.md`: local LLM setup with Ollama.
   - `rag.md`: ingestion, embeddings, and retrieval workflow.
   - `intent-routing.md`: intent classification and route behavior.
@@ -33,6 +34,7 @@ This directory contains setup, integration, and operations documentation for the
 7. `integrations/rag.md`
 8. `integrations/intent-routing.md`
 9. `integrations/telegram.md`
+10. `integrations/google-calendar.md`
 
 ## Project Root Layout
 
