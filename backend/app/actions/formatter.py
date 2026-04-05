@@ -1,0 +1,23 @@
+from __future__ import annotations
+
+
+def format_action_result(result: dict) -> str:
+    status = str(result.get("status", "")).lower()
+    action = str(result.get("action", "")).lower()
+
+    if status == "success" and action == "book_appointment":
+        appointment = result.get("appointment") if isinstance(result.get("appointment"), dict) else {}
+        date = appointment.get("date", "Unknown date")
+        time = appointment.get("time", "Unknown time")
+        doctor = appointment.get("doctor", "doctor")
+        booking_reference = result.get("booking_reference", "N/A")
+        return (
+            f"Your appointment is booked for {date} at {time} with {doctor}. "
+            f"Reference: {booking_reference}."
+        )
+
+    message = result.get("message")
+    if isinstance(message, str) and message.strip():
+        return message.strip()
+
+    return "I could not complete that action right now, but I can still help with guidance."

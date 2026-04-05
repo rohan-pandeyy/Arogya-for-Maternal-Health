@@ -9,6 +9,7 @@ from uuid import UUID, uuid4
 from sqlalchemy.orm import Session
 
 from app.features.chat.repositories import ChatRepository
+from app.actions import ActionExtractionError, execute_action, extract_action, format_action_result
 from app.core.config import settings
 from app.intent.classifier import classify_intent
 from app.llm.ollama_client import OllamaClientError, generate_response as generate_ollama_response
@@ -32,10 +33,6 @@ MAX_RETRIEVED_CHUNKS = 5
 FALLBACK_RESPONSE = (
     "I am having trouble generating a detailed response right now. "
     "Please try again in a moment. If this is urgent, contact your doctor immediately."
-)
-ACTION_REQUEST_PLACEHOLDER = (
-    "I understood this as an action request. "
-    "Action execution is not enabled yet, but I can still provide guidance if you describe what you need."
 )
 
 logger = logging.getLogger(__name__)
@@ -301,7 +298,52 @@ def process_chat(
     memory = upsert_memory(db, conversation.id, summary, key_entities)
 
     if intent == "action_request":
-        response_text = ACTION_REQUEST_PLACEHOLDER
+        try:
+            extracted = extract_action(chat_input.message)
+            action_name = str(extracted.get("action", "unknown"))
+            action_params = extracted.get("parameters", {})
+            logger.info(
+                "Action extracted",
+                extra={
+                    "action": action_name,
+                    "parameters": action_params,
+                    "user_id": str(user.id),
+                    "conversation_id": str(conversation.id),
+                },
+            )
+
+            action_result = execute_action(action_name, action_params, str(user.id))
+            logger.info(
+                "Action result",
+                extra={
+                    "action": action_name,
+                    "parameters": action_params,
+                    "result": action_result,
+                    "user_id": str(user.id),
+                    "conversation_id": str(conversation.id),
+                },
+            )
+            response_text = format_action_result(action_result)
+        except ActionExtractionError:
+            # If extraction fails, continue with normal conversational generation.
+            logger.warning(
+                "Action extraction failed; falling back to standard response generation",
+                extra={
+                    "message": chat_input.message,
+                    "user_id": str(user.id),
+                    "conversation_id": str(conversation.id),
+                },
+                exc_info=True,
+            )
+            response_text = generate_ai_response(
+                message=chat_input.message,
+                summary=summary,
+                retrieved_chunks=retrieved_chunks,
+                recent_messages=recent_messages,
+                user_profile=user_profile,
+                intent=intent,
+                key_entities=key_entities,
+            )
     else:
         response_text = generate_ai_response(
             message=chat_input.message,
