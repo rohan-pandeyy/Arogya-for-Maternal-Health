@@ -3,12 +3,18 @@ from __future__ import annotations
 import logging
 from datetime import datetime, timedelta, timezone
 
+from app.actions.calendar import CalendarActionError, create_event
+
 logger = logging.getLogger(__name__)
 
 
 SAFE_UNKNOWN_ACTION_MESSAGE = (
     "I understood you want me to perform an action, but I cannot execute that request yet. "
     "I can still help with guidance if you describe what you need."
+)
+REMINDER_FALLBACK_MESSAGE = (
+    "I could not create the reminder right now. "
+    "Please try again in a moment or share the reminder details again."
 )
 
 
@@ -53,6 +59,38 @@ def execute_action(action: str, params: dict, user_id: str):
 
     if normalized_action == "book_appointment":
         return _mock_book_appointment(params or {}, user_id)
+
+    if normalized_action == "create_reminder":
+        safe_params = params or {}
+        title = str(safe_params.get("title", "")).strip()
+        datetime_value = str(safe_params.get("datetime", "")).strip()
+        description = str(safe_params.get("description", "")).strip()
+
+        try:
+            result = create_event(title=title, datetime=datetime_value, description=description)
+            logger.info(
+                "Action executed",
+                extra={
+                    "action": "create_reminder",
+                    "parameters": safe_params,
+                    "result": result,
+                },
+            )
+            return result
+        except CalendarActionError:
+            logger.error(
+                "Reminder creation failed",
+                extra={
+                    "action": "create_reminder",
+                    "parameters": safe_params,
+                },
+                exc_info=True,
+            )
+            return {
+                "status": "failed",
+                "action": "create_reminder",
+                "message": REMINDER_FALLBACK_MESSAGE,
+            }
 
     result = {
         "status": "unknown_action",

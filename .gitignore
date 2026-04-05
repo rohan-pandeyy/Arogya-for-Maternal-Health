@@ -37,6 +37,9 @@ pnpm-debug.log*
 .env*.local
 .env
 
+# secrets
+backend/credentials.json
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts

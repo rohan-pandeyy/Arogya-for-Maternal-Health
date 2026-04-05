@@ -329,7 +329,7 @@ def process_chat(
             logger.warning(
                 "Action extraction failed; falling back to standard response generation",
                 extra={
-                    "message": chat_input.message,
+                    "user_message": chat_input.message,
                     "user_id": str(user.id),
                     "conversation_id": str(conversation.id),
                 },

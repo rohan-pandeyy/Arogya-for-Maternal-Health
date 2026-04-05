@@ -16,6 +16,16 @@ def format_action_result(result: dict) -> str:
             f"Reference: {booking_reference}."
         )
 
+    if status == "success" and action == "create_reminder":
+        event = result.get("event") if isinstance(result.get("event"), dict) else {}
+        title = event.get("title", "your reminder")
+        when = event.get("datetime", "the requested time")
+        event_link = result.get("event_link", "")
+        base = f"Your reminder '{title}' is set for {when}."
+        if isinstance(event_link, str) and event_link.strip():
+            return f"{base} View it here: {event_link.strip()}"
+        return base
+
     message = result.get("message")
     if isinstance(message, str) and message.strip():
         return message.strip()
