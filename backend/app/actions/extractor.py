@@ -8,10 +8,38 @@ from datetime import datetime
 from app.llm.ollama_client import OllamaClientError, generate_response
 
 SUPPORTED_ACTIONS = {"book_appointment", "create_reminder"}
+ISO_DATETIME_PATTERN = r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:Z|[+-]\d{2}:\d{2})"
 
 
 class ActionExtractionError(Exception):
     """Raised when action extraction cannot produce valid action JSON."""
+
+
+def _looks_like_reminder_request(message: str) -> bool:
+    lowered = message.lower()
+    return any(term in lowered for term in ("remind", "reminder", "calendar"))
+
+
+def _extract_iso_reminder_from_message(message: str) -> dict | None:
+    if not _looks_like_reminder_request(message):
+        return None
+
+    dt_match = re.search(ISO_DATETIME_PATTERN, message)
+    if not dt_match:
+        return None
+
+    datetime_raw = dt_match.group(0)
+    title_match = re.search(r"\bto\s+(.+)$", message, flags=re.IGNORECASE)
+    title = title_match.group(1).strip(" .!?\t\n\r") if title_match else "Reminder"
+
+    return {
+        "action": "create_reminder",
+        "parameters": {
+            "title": title or "Reminder",
+            "datetime": _normalize_iso_datetime(datetime_raw),
+            "description": title or "",
+        },
+    }
 
 
 def _extract_json_object(raw: str) -> str:
@@ -59,6 +87,10 @@ def _parse_payload(raw: str) -> dict:
 
 
 def extract_action(message: str) -> dict:
+    deterministic = _extract_iso_reminder_from_message(message)
+    if deterministic:
+        return deterministic
+
     prompt = (
         "Extract a structured agent action from the user message.\n"
         "Return ONLY JSON in this exact shape:\n"
@@ -106,7 +138,11 @@ def extract_action(message: str) -> dict:
         if not isinstance(dt, str) or not dt.strip():
             raise ActionExtractionError("create_reminder requires a datetime")
 
-        parameters["datetime"] = _normalize_iso_datetime(dt)
+        try:
+            parameters["datetime"] = _normalize_iso_datetime(dt)
+        except ActionExtractionError:
+            # Keep natural-language datetime so downstream flow can still request auth/connect.
+            parameters["datetime"] = dt.strip()
         parameters["title"] = title.strip()
         if isinstance(description, str):
             parameters["description"] = description.strip()

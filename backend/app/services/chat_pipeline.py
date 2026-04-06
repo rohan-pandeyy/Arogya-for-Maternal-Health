@@ -18,6 +18,7 @@ from app.memory.profile_extractor import extract_profile_updates
 from app.memory.profile_loader import get_user_profile
 from app.memory.profile_manager import update_user_profile
 from app.rag.retrieval import retrieve_chunks
+from app.services.google_oauth_service import GoogleOAuthServiceError, build_google_auth_url_for_user
 from app.services.google_token_service import get_google_credentials_for_user
 from app.models.db_models import (
     AgentAction,
@@ -37,6 +38,12 @@ FALLBACK_RESPONSE = (
 )
 
 logger = logging.getLogger(__name__)
+
+
+def _looks_like_reminder_request(message: str) -> bool:
+    lowered = message.lower()
+    reminder_terms = ("remind", "reminder", "calendar", "schedule")
+    return any(term in lowered for term in reminder_terms)
 
 
 def get_or_create_user(db: Session, email: str, role: str | None) -> User:
@@ -304,10 +311,25 @@ def process_chat(
             extracted = extract_action(chat_input.message)
             action_name = str(extracted.get("action", "unknown"))
             action_params = extracted.get("parameters", {})
+            google_credentials = get_google_credentials_for_user(db, str(user.id))
+            google_auth_url: str | None = None
+            if not google_credentials:
+                try:
+                    google_auth_url = build_google_auth_url_for_user(str(user.id))
+                except GoogleOAuthServiceError:
+                    logger.info(
+                        "Google auth URL unavailable for user",
+                        extra={
+                            "user_id": str(user.id),
+                            "conversation_id": str(conversation.id),
+                        },
+                    )
+
             action_context: dict[str, Any] = {
                 "user_id": str(user.id),
                 "source": chat_input.source,
-                "google_credentials": get_google_credentials_for_user(db, str(user.id)),
+                "google_credentials": google_credentials,
+                "google_auth_url": google_auth_url,
             }
             logger.info(
                 "Action extracted",
@@ -349,15 +371,22 @@ def process_chat(
                 },
                 exc_info=True,
             )
-            response_text = generate_ai_response(
-                message=chat_input.message,
-                summary=summary,
-                retrieved_chunks=retrieved_chunks,
-                recent_messages=recent_messages,
-                user_profile=user_profile,
-                intent=intent,
-                key_entities=key_entities,
-            )
+            if _looks_like_reminder_request(chat_input.message):
+                response_text = (
+                    "I could not parse the reminder details reliably. "
+                    "Please provide an exact date and time in ISO format like "
+                    "2026-04-11T12:00:00+05:30, then I can create it."
+                )
+            else:
+                response_text = generate_ai_response(
+                    message=chat_input.message,
+                    summary=summary,
+                    retrieved_chunks=retrieved_chunks,
+                    recent_messages=recent_messages,
+                    user_profile=user_profile,
+                    intent=intent,
+                    key_entities=key_entities,
+                )
     else:
         response_text = generate_ai_response(
             message=chat_input.message,

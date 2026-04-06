@@ -61,6 +61,7 @@ def execute_action(action: str, params: dict, context: dict):
     user_id = str(safe_context.get("user_id", "system"))
     source = str(safe_context.get("source", "web"))
     google_credentials = safe_context.get("google_credentials")
+    google_auth_url = str(safe_context.get("google_auth_url", "")).strip()
 
     if normalized_action == "book_appointment":
         return _mock_book_appointment(params or {}, user_id)
@@ -71,20 +72,13 @@ def execute_action(action: str, params: dict, context: dict):
         datetime_value = str(safe_params.get("datetime", "")).strip()
         description = str(safe_params.get("description", "")).strip()
 
-        if not google_credentials and source == "web":
+        if not google_credentials:
             return {
                 "status": "requires_auth",
                 "action": "create_reminder",
                 "requires_google_auth": True,
-                "auth_url": "/api/v1/integrations/google/auth",
+                "auth_url": google_auth_url or "/api/v1/integrations/google/auth",
                 "message": "Please connect your Google account to create reminders in your calendar.",
-            }
-
-        if not google_credentials and not settings.GOOGLE_ALLOW_SERVICE_ACCOUNT_FALLBACK:
-            return {
-                "status": "failed",
-                "action": "create_reminder",
-                "message": REMINDER_FALLBACK_MESSAGE,
             }
 
         try:

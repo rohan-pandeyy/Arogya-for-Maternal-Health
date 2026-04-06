@@ -27,6 +27,12 @@ def format_action_result(result: dict) -> str:
         return base
 
     if action == "create_reminder" and bool(result.get("requires_google_auth")):
+        auth_url = result.get("auth_url")
+        if isinstance(auth_url, str) and auth_url.strip():
+            return (
+                "Please connect your Google account first, then retry your reminder request. "
+                f"Connect here: {auth_url.strip()}"
+            )
         return "Please connect your Google account first, then retry your reminder request."
 
     message = result.get("message")

@@ -10,10 +10,28 @@ VALID_INTENTS = {
 }
 DEFAULT_INTENT = "info_query"
 
+ACTION_HINT_TERMS = {
+    "remind",
+    "reminder",
+    "calendar",
+    "schedule",
+    "book",
+    "appointment",
+    "set up",
+}
+
+
+def _looks_like_action_request(message: str) -> bool:
+    text = message.lower()
+    return any(term in text for term in ACTION_HINT_TERMS)
+
 
 def classify_intent(message: str) -> str:
     if not message.strip():
         return DEFAULT_INTENT
+
+    if _looks_like_action_request(message):
+        return "action_request"
 
     prompt = (
         "Classify the user message into exactly one intent from this list:\n"

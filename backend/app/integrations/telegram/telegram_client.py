@@ -17,15 +17,18 @@ class TelegramClient:
             raise ValueError("Telegram getMe response is invalid")
         return result
 
-    def send_text_message(self, chat_id: str, text: str, parse_mode: str = "Markdown") -> dict:
+    def send_text_message(self, chat_id: str, text: str, parse_mode: str | None = None) -> dict:
+        payload = {
+            "chat_id": chat_id,
+            "text": text,
+            "disable_web_page_preview": True,
+        }
+        if parse_mode:
+            payload["parse_mode"] = parse_mode
+
         response = httpx.post(
             f"{self._base_url}/sendMessage",
-            json={
-                "chat_id": chat_id,
-                "text": text,
-                "parse_mode": parse_mode,
-                "disable_web_page_preview": True,
-            },
+            json=payload,
             timeout=10.0,
         )
         response.raise_for_status()
