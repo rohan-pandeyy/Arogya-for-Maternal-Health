@@ -24,6 +24,11 @@ TELEGRAM_FALLBACK_MESSAGE=I can only process text messages right now. Please sen
 
 GOOGLE_CREDENTIALS_FILE=credentials.json
 GOOGLE_CALENDAR_ID=primary
+
+TTS_PROVIDER=coqui
+ELEVENLABS_API_KEY=
+ELEVENLABS_VOICE_ID=21m00Tcm4TlvDq8ikWAM
+ELEVENLABS_MODEL_ID=eleven_monolingual_v1
 ```
 
 Notes:
@@ -34,6 +39,8 @@ Notes:
 - `TELEGRAM_WEBHOOK_SECRET` is optional but recommended for production.
 - `GOOGLE_CREDENTIALS_FILE` should point to your service account key file.
 - `GOOGLE_CALENDAR_ID` can be `primary` or a specific shared calendar ID.
+- `TTS_PROVIDER` selects the voice synthesis backend: `"coqui"` (local/offline, default) or `"elevenlabs"` (cloud). See `integrations/tts.md`.
+- `ELEVENLABS_API_KEY` is required only when `TTS_PROVIDER=elevenlabs`.
 
 ## Frontend (`frontend/.env` or `frontend/.env.local`)
 

@@ -8,6 +8,7 @@
 - LLM runtime: Ollama (self-hosted local model).
 - RAG subsystem: local embeddings + pgvector retrieval from `document_chunks`.
 - Telegram transport: Webhook-based integration module.
+- TTS subsystem: Pluggable text-to-speech with ElevenLabs (cloud) and Coqui/pyttsx3 (local) providers.
 
 ## Chat Flow (Transport Agnostic)
 
@@ -31,4 +32,5 @@
 - LLM-specific logic lives in `app/llm/`.
 - RAG logic lives in `app/rag/`.
 - Intent routing logic lives in `app/intent/`.
+- TTS provider logic lives in `app/voice/tts/`. Provider selection and fallback are handled by `TTSManager`.
 - Pipeline remains reusable across channels.

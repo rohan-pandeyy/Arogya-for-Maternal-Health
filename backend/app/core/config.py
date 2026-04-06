@@ -33,6 +33,10 @@ class Settings:
     STT_MODEL_SIZE: str = os.getenv("STT_MODEL_SIZE", "base")
     TTS_VOICE_NAME: str = os.getenv("TTS_VOICE_NAME", "")
     TTS_RATE: int = int(os.getenv("TTS_RATE", "175"))
+    TTS_PROVIDER: str = os.getenv("TTS_PROVIDER", "coqui")
+    ELEVENLABS_API_KEY: str = os.getenv("ELEVENLABS_API_KEY", "")
+    ELEVENLABS_VOICE_ID: str = os.getenv("ELEVENLABS_VOICE_ID", "21m00Tcm4TlvDq8ikWAM")
+    ELEVENLABS_MODEL_ID: str = os.getenv("ELEVENLABS_MODEL_ID", "eleven_monolingual_v1")
 
 
 settings = Settings()

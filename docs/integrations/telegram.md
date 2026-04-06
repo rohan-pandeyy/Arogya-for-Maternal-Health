@@ -40,6 +40,11 @@ curl.exe "https://api.telegram.org/bot<YOUR_BOT_TOKEN>/getWebhookInfo"
 - Other messages:
   - processed by LLM via chat pipeline
   - persisted to DB as normal
+- Voice messages:
+  - downloaded and transcribed via Whisper (STT)
+  - transcription processed through chat pipeline
+  - response converted to audio via the pluggable TTS system (see `integrations/tts.md`)
+  - if TTS fails, the text response is sent as a plain message
 
 ## Relevant Tables
 

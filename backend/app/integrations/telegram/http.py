@@ -23,7 +23,8 @@ from app.models.schemas import ChatInput
 from app.services.chat_pipeline import process_chat
 from app.voice.stt import STTError, transcribe_audio
 from app.voice.telegram_audio import TelegramAudioError, download_voice_file
-from app.voice.tts import TTSError, text_to_speech
+from app.voice.tts.base import TTSError
+from app.voice.tts.manager import tts_manager
 
 logger = logging.getLogger(__name__)
 
@@ -111,7 +112,7 @@ def telegram_webhook(
                 )
 
             try:
-                tts_path = text_to_speech(output.response_text)
+                tts_path = tts_manager.generate(output.response_text)
                 client.send_voice_message(parsed.chat_id, tts_path)
             except TTSError:
                 logger.exception(
