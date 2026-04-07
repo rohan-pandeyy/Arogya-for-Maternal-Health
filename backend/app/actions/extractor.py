@@ -3,7 +3,6 @@ from __future__ import annotations
 import ast
 import json
 import re
-from datetime import datetime
 
 from app.llm.ollama_client import OllamaClientError, generate_response
 
@@ -36,8 +35,32 @@ def _extract_iso_reminder_from_message(message: str) -> dict | None:
         "action": "create_reminder",
         "parameters": {
             "title": title or "Reminder",
-            "datetime": _normalize_iso_datetime(datetime_raw),
+            "datetime": datetime_raw,
             "description": title or "",
+        },
+    }
+
+
+def _extract_natural_reminder_from_message(message: str) -> dict | None:
+    if not _looks_like_reminder_request(message):
+        return None
+
+    # Example: "create a reminder for today at 8 to drink water"
+    match = re.search(r"\bfor\s+(.+?)\s+\bto\b\s+(.+)$", message, flags=re.IGNORECASE)
+    if not match:
+        return None
+
+    datetime_raw = match.group(1).strip(" .!?\t\n\r")
+    title = match.group(2).strip(" .!?\t\n\r")
+    if not datetime_raw or not title:
+        return None
+
+    return {
+        "action": "create_reminder",
+        "parameters": {
+            "title": title,
+            "datetime": datetime_raw,
+            "description": title,
         },
     }
 
@@ -55,19 +78,6 @@ def _extract_json_object(raw: str) -> str:
         raise ActionExtractionError("No JSON object found in extraction response")
 
     return match.group(0)
-
-
-def _normalize_iso_datetime(value: str) -> str:
-    normalized = value.strip()
-    if normalized.endswith("Z"):
-        normalized = normalized[:-1] + "+00:00"
-
-    try:
-        parsed = datetime.fromisoformat(normalized)
-    except ValueError as exc:
-        raise ActionExtractionError("Invalid ISO datetime for create_reminder") from exc
-
-    return parsed.isoformat()
 
 
 def _parse_payload(raw: str) -> dict:
@@ -91,6 +101,10 @@ def extract_action(message: str) -> dict:
     if deterministic:
         return deterministic
 
+    deterministic = _extract_natural_reminder_from_message(message)
+    if deterministic:
+        return deterministic
+
     prompt = (
         "Extract a structured agent action from the user message.\n"
         "Return ONLY JSON in this exact shape:\n"
@@ -102,7 +116,8 @@ def extract_action(message: str) -> dict:
         "- Use action=book_appointment only when user asks to book/schedule an appointment.\n"
         "- Use action=create_reminder when user asks to create a reminder/calendar event.\n"
         "- For create_reminder, parameters must include title, datetime, description.\n"
-        "- datetime MUST be an ISO-8601 datetime string (example: 2026-04-08T09:30:00+05:30).\n"
+        "- Extract datetime exactly as the user says it.\n"
+        "- DO NOT convert datetime to ISO format in extraction.\n"
         "- Otherwise use action=unknown.\n"
         "- Always return an object for parameters (empty object if none).\n"
         "- Do not include markdown or explanations.\n\n"
@@ -138,11 +153,7 @@ def extract_action(message: str) -> dict:
         if not isinstance(dt, str) or not dt.strip():
             raise ActionExtractionError("create_reminder requires a datetime")
 
-        try:
-            parameters["datetime"] = _normalize_iso_datetime(dt)
-        except ActionExtractionError:
-            # Keep natural-language datetime so downstream flow can still request auth/connect.
-            parameters["datetime"] = dt.strip()
+        parameters["datetime"] = dt.strip()
         parameters["title"] = title.strip()
         if isinstance(description, str):
             parameters["description"] = description.strip()

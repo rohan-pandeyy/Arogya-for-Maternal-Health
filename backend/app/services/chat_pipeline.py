@@ -20,6 +20,7 @@ from app.memory.profile_manager import update_user_profile
 from app.rag.retrieval import retrieve_chunks
 from app.services.google_oauth_service import GoogleOAuthServiceError, build_google_auth_url_for_user
 from app.services.google_token_service import get_google_credentials_for_user
+from app.utils.datetime_parser import DateTimeParseError, parse_natural_datetime
 from app.models.db_models import (
     AgentAction,
     Conversation,
@@ -311,55 +312,77 @@ def process_chat(
             extracted = extract_action(chat_input.message)
             action_name = str(extracted.get("action", "unknown"))
             action_params = extracted.get("parameters", {})
-            google_credentials = get_google_credentials_for_user(db, str(user.id))
-            google_auth_url: str | None = None
-            if not google_credentials:
-                try:
-                    google_auth_url = build_google_auth_url_for_user(str(user.id))
-                except GoogleOAuthServiceError:
-                    logger.info(
-                        "Google auth URL unavailable for user",
-                        extra={
-                            "user_id": str(user.id),
-                            "conversation_id": str(conversation.id),
-                        },
+
+            if action_name == "create_reminder":
+                raw_datetime = action_params.get("datetime")
+                if not isinstance(raw_datetime, str) or not raw_datetime.strip():
+                    response_text = (
+                        "I couldn't understand the time. Try something like 'tomorrow at 5pm'."
                     )
+                    action_response_metadata = {"error": "invalid_datetime"}
+                    action_name = "unknown"
+                else:
+                    try:
+                        action_params["datetime"] = parse_natural_datetime(raw_datetime)
+                    except DateTimeParseError:
+                        response_text = (
+                            "I couldn't understand the time. Try something like 'tomorrow at 5pm'."
+                        )
+                        action_response_metadata = {"error": "invalid_datetime"}
+                        action_name = "unknown"
 
-            action_context: dict[str, Any] = {
-                "user_id": str(user.id),
-                "source": chat_input.source,
-                "google_credentials": google_credentials,
-                "google_auth_url": google_auth_url,
-            }
-            logger.info(
-                "Action extracted",
-                extra={
-                    "action": action_name,
-                    "parameters": action_params,
+            if action_name == "unknown" and action_response_metadata.get("error") == "invalid_datetime":
+                pass
+            else:
+                google_credentials = get_google_credentials_for_user(db, str(user.id))
+                google_auth_url: str | None = None
+                if not google_credentials:
+                    try:
+                        google_auth_url = build_google_auth_url_for_user(str(user.id))
+                    except GoogleOAuthServiceError:
+                        logger.info(
+                            "Google auth URL unavailable for user",
+                            extra={
+                                "user_id": str(user.id),
+                                "conversation_id": str(conversation.id),
+                            },
+                        )
+
+                action_context: dict[str, Any] = {
                     "user_id": str(user.id),
-                    "conversation_id": str(conversation.id),
-                },
-            )
-
-            action_result = execute_action(action_name, action_params, action_context)
-            logger.info(
-                "Action result",
-                extra={
-                    "action": action_name,
-                    "parameters": action_params,
-                    "result": action_result,
-                    "user_id": str(user.id),
-                    "conversation_id": str(conversation.id),
-                },
-            )
-
-            if action_result.get("requires_google_auth"):
-                action_response_metadata = {
-                    "requires_google_auth": True,
-                    "auth_url": action_result.get("auth_url"),
+                    "source": chat_input.source,
+                    "google_credentials": google_credentials,
+                    "google_auth_url": google_auth_url,
                 }
+                logger.info(
+                    "Action extracted",
+                    extra={
+                        "action": action_name,
+                        "parameters": action_params,
+                        "user_id": str(user.id),
+                        "conversation_id": str(conversation.id),
+                    },
+                )
 
-            response_text = format_action_result(action_result)
+                action_result = execute_action(action_name, action_params, action_context)
+                logger.info(
+                    "Action result",
+                    extra={
+                        "action": action_name,
+                        "parameters": action_params,
+                        "result": action_result,
+                        "user_id": str(user.id),
+                        "conversation_id": str(conversation.id),
+                    },
+                )
+
+                if action_result.get("requires_google_auth"):
+                    action_response_metadata = {
+                        "requires_google_auth": True,
+                        "auth_url": action_result.get("auth_url"),
+                    }
+
+                response_text = format_action_result(action_result)
         except ActionExtractionError:
             # If extraction fails, continue with normal conversational generation.
             logger.warning(
@@ -373,9 +396,8 @@ def process_chat(
             )
             if _looks_like_reminder_request(chat_input.message):
                 response_text = (
-                    "I could not parse the reminder details reliably. "
-                    "Please provide an exact date and time in ISO format like "
-                    "2026-04-11T12:00:00+05:30, then I can create it."
+                    "I can help with that reminder, but I wasn't fully sure about the time. "
+                    "Please try phrasing it like 'today at 8am', 'today at 8pm', or 'in 2 hours'."
                 )
             else:
                 response_text = generate_ai_response(
