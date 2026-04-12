@@ -1,135 +1,189 @@
 # Google Calendar Integration
 
-This guide covers setup and troubleshooting for reminder creation through Google Calendar.
+This guide covers user-side Google OAuth setup for local development so reminders can be created in each signed-in user's own Google Calendar.
 
 ## Scope
 
-- Setup only
-- Environment and credential requirements
-- Common operational issues and fixes
+- Local development setup
+- User OAuth flow (recommended)
+- Telegram and web chat behavior
+- Troubleshooting for local callback/auth issues
+
+## Architecture Summary
+
+- Primary mode: user OAuth tokens stored per user in the accounts table
+- Optional fallback: service account mode for testing/system events only
 
 ## Prerequisites
 
-- Access to a Google Cloud project
-- Permission to manage APIs and service accounts in that project
-- Backend environment configured and running
+- Google Cloud project access
+- Permission to configure OAuth consent screen and OAuth client credentials
+- Backend running locally
+- Frontend running locally (if testing web flow)
+- Ngrok running for backend if testing from Telegram/mobile browser
 
-## Setup Checklist
+## Step 1: Configure Google Cloud OAuth
 
-1. Create or select a Google Cloud project.
-2. Enable Google Calendar API for that project.
-3. Create a service account in the same project.
-4. Generate a JSON key for the service account.
-5. Save the key file as `backend/credentials.json` (or use another path and set it in env).
-6. Share the target Google Calendar with the service account email.
-7. Set required environment variables in `backend/.env`.
-8. Restart the backend process.
+1. Open Google Cloud Console.
+2. Select or create a project.
+3. Enable Google Calendar API for the project.
+4. Configure OAuth consent screen.
+5. Create OAuth client credentials (Web application).
+6. Add authorized redirect URI matching your backend callback endpoint.
 
-## Required Backend Environment Variables
+Recommended redirect URI patterns:
 
-Add these values to `backend/.env`:
+- Web-only local testing on same machine:
+	- http://localhost:8000/api/v1/integrations/google/callback
+- Telegram/mobile testing (recommended):
+	- https://<your-ngrok-host>/api/v1/integrations/google/callback
+
+If OAuth is opened on a phone from Telegram, localhost callback will not work on phone. Use ngrok redirect URI for that case.
+
+## Step 2: Configure Local Backend Environment
+
+Set these values in backend/.env:
 
 ```env
-GOOGLE_CREDENTIALS_FILE=credentials.json
+GOOGLE_CLIENT_ID=your-google-oauth-client-id
+GOOGLE_CLIENT_SECRET=your-google-oauth-client-secret
+GOOGLE_OAUTH_REDIRECT_URI=http://localhost:8000/api/v1/integrations/google/callback
+GOOGLE_OAUTH_SCOPE=https://www.googleapis.com/auth/calendar.events
+GOOGLE_OAUTH_STATE_TTL_SECONDS=900
+FRONTEND_BASE_URL=http://localhost:3000
+
+# calendar target when creating events
 GOOGLE_CALENDAR_ID=primary
+
+# keep false for user-side OAuth local development
+GOOGLE_ALLOW_SERVICE_ACCOUNT_FALLBACK=false
 ```
 
-Notes:
+For Telegram/mobile testing with ngrok, set GOOGLE_OAUTH_REDIRECT_URI to your ngrok callback URL and restart backend.
 
-- `GOOGLE_CREDENTIALS_FILE` can be relative to `backend/` or an absolute path.
-- `GOOGLE_CALENDAR_ID` can be `primary` or a specific shared calendar ID.
+## Step 3: Run Local Services
 
-## Calendar Access Model
+1. Start backend on port 8000.
+2. Start frontend on port 3000.
+3. Start ngrok for backend when testing Telegram/mobile:
+	 - ngrok http 8000
+4. Confirm backend is reachable through ngrok URL.
 
-Using a service account means the calendar owner must explicitly share the calendar with the service account email.
+## Step 4: Connect Google Account (User Side)
 
-- For `primary`, the service account must have access to that calendar identity.
-- For team or shared calendars, use the calendar ID and grant at least event edit permissions.
+Web chat flow:
+
+1. Send reminder request.
+2. Backend returns requires_google_auth and auth URL.
+3. Frontend redirects user to Google consent.
+4. Google redirects to backend callback.
+5. Backend stores/updates tokens in accounts table.
+6. Frontend callback page shows success and returns user to app.
+
+Telegram flow:
+
+1. Send reminder request.
+2. Bot replies with connect URL.
+3. Open URL, complete Google consent.
+4. Retry reminder message.
+
+## Step 5: Verify Setup
+
+1. Request a reminder in chat.
+2. Confirm connect flow appears if user is not connected.
+3. Complete OAuth consent.
+4. Retry reminder request.
+5. Confirm event appears in Google Calendar.
+
+## Optional Service Account Fallback
+
+Service account mode is optional and should stay disabled for user-side local OAuth testing.
+
+To enable fallback intentionally:
+
+1. Set GOOGLE_ALLOW_SERVICE_ACCOUNT_FALLBACK=true.
+2. Provide GOOGLE_CREDENTIALS_FILE path.
+3. Restart backend.
+
+Keep this off by default so user OAuth behavior is tested correctly.
 
 ## Security Requirements
 
-- Do not commit credentials to source control.
-- Keep `backend/credentials.json` in `.gitignore`.
-- Rotate service account keys if exposed.
-- Use separate service accounts or keys for development and production.
-
-## Verification Steps
-
-1. Confirm backend starts without dependency errors.
-2. Trigger a reminder request through your normal chat flow.
-3. Confirm a success response includes an event link.
-4. Open the link and verify event details in Google Calendar.
+- Never commit secrets to source control.
+- Keep backend/credentials.json ignored if used.
+- Do not log access tokens or refresh tokens.
+- Use separate OAuth credentials for dev and production.
 
 ## Troubleshooting
 
-### Error: No module named google.oauth2
+### OAuth URL opens but callback fails with redirect_uri_mismatch
 
 Cause:
 
-- Google client dependencies are not installed in the active backend virtual environment.
+- GOOGLE_OAUTH_REDIRECT_URI does not exactly match the URI configured in Google OAuth client.
 
 Fix:
 
-1. Activate the backend virtual environment.
-2. Install dependencies from `backend/requirements.txt`.
+1. Copy exact callback URL from backend env.
+2. Add same exact URI in Google OAuth client settings.
 3. Restart backend.
 
-### Error: Credentials file not found
+### OAuth works on desktop but fails from Telegram on phone
 
 Cause:
 
-- `GOOGLE_CREDENTIALS_FILE` points to a missing file or wrong path.
+- Callback uses localhost which is not reachable from phone browser.
 
 Fix:
 
-1. Verify the credentials file exists.
-2. Verify env value matches the file location.
-3. Restart backend after env changes.
+1. Use ngrok callback URL in GOOGLE_OAUTH_REDIRECT_URI.
+2. Add same ngrok URI to Google OAuth client allowed redirect URIs.
+3. Restart backend.
 
-### Error: 403 accessNotConfigured
+### Google consent succeeds but reminders still do not create events
 
 Cause:
 
-- Google Calendar API is disabled in the Google Cloud project used by the key.
+- Tokens not stored for the current user, or wrong user identity in request path.
 
 Fix:
 
-1. Enable Google Calendar API in that project.
+1. Confirm callback endpoint is reached (backend logs).
+2. Confirm request identity uses user id from JWT/Telegram mapping.
+3. Retry reminder request after successful callback.
+
+### 403 accessNotConfigured
+
+Cause:
+
+- Google Calendar API is not enabled in the same project as OAuth client.
+
+Fix:
+
+1. Enable Google Calendar API.
 2. Wait a few minutes for propagation.
-3. Retry the request.
+3. Retry.
 
-### Error: 403 insufficientPermissions or Forbidden
-
-Cause:
-
-- Service account lacks access to the selected calendar.
-
-Fix:
-
-1. Share the calendar with the service account email.
-2. Grant event edit permission.
-3. Verify `GOOGLE_CALENDAR_ID` is correct.
-
-### Error: Event created in unexpected calendar
+### Reminder asks for auth repeatedly after successful consent
 
 Cause:
 
-- Wrong `GOOGLE_CALENDAR_ID` value.
+- Consent may not have returned refresh token or callback env mismatch prevented update.
 
 Fix:
 
-1. Set the intended calendar ID in env.
-2. Restart backend.
-3. Retry and validate with returned event link.
+1. Ensure prompt=consent is used in OAuth URL.
+2. Verify callback and token exchange succeed in backend logs.
+3. Reconnect once after fixing redirect URI/config.
 
-### Reminder request falls back with generic failure message
+### No module named google.oauth2
 
 Cause:
 
-- Setup issue remains in dependencies, credentials, API enablement, or calendar sharing.
+- Google packages not installed in active backend virtual environment.
 
 Fix:
 
-1. Check backend logs for the first Google-related exception.
-2. Resolve based on the matching troubleshooting section above.
-3. Retry the reminder request.
+1. Activate backend virtual environment.
+2. Install backend requirements.
+3. Restart backend.

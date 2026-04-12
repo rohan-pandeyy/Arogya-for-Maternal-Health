@@ -28,10 +28,18 @@ Minimum required keys:
 - `OLLAMA_MODEL`
 - `OLLAMA_BASE_URL`
 
-For reminder creation with Google Calendar, also set:
+For reminder creation with Google Calendar (user-side OAuth), also set:
 
-- `GOOGLE_CREDENTIALS_FILE`
+- `GOOGLE_CLIENT_ID`
+- `GOOGLE_CLIENT_SECRET`
+- `GOOGLE_OAUTH_REDIRECT_URI`
+- `FRONTEND_BASE_URL`
 - `GOOGLE_CALENDAR_ID`
+
+Optional (service account fallback/testing only):
+
+- `GOOGLE_ALLOW_SERVICE_ACCOUNT_FALLBACK`
+- `GOOGLE_CREDENTIALS_FILE`
 
 Refer to `docs/integrations/google-calendar.md` for full setup and troubleshooting.
 

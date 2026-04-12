@@ -24,6 +24,13 @@ TELEGRAM_FALLBACK_MESSAGE=I can only process text messages right now. Please sen
 
 GOOGLE_CREDENTIALS_FILE=credentials.json
 GOOGLE_CALENDAR_ID=primary
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+GOOGLE_OAUTH_REDIRECT_URI=http://localhost:8000/api/v1/integrations/google/callback
+GOOGLE_OAUTH_SCOPE=https://www.googleapis.com/auth/calendar.events
+GOOGLE_OAUTH_STATE_TTL_SECONDS=900
+FRONTEND_BASE_URL=http://localhost:3000
+GOOGLE_ALLOW_SERVICE_ACCOUNT_FALLBACK=false
 ```
 
 Notes:
@@ -32,8 +39,12 @@ Notes:
 - `OLLAMA_MODEL` must match a pulled model in Ollama.
 - `OLLAMA_EMBED_MODEL` must match a pulled embedding model (recommended: `nomic-embed-text`).
 - `TELEGRAM_WEBHOOK_SECRET` is optional but recommended for production.
-- `GOOGLE_CREDENTIALS_FILE` should point to your service account key file.
+- `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are required for user-side Google OAuth.
+- `GOOGLE_OAUTH_REDIRECT_URI` must exactly match your Google OAuth client redirect URI.
+- `FRONTEND_BASE_URL` is used for post-auth callback redirection.
 - `GOOGLE_CALENDAR_ID` can be `primary` or a specific shared calendar ID.
+- Keep `GOOGLE_ALLOW_SERVICE_ACCOUNT_FALLBACK=false` for user OAuth local development.
+- `GOOGLE_CREDENTIALS_FILE` is only needed when service-account fallback is enabled.
 
 ## Frontend (`frontend/.env` or `frontend/.env.local`)
 
