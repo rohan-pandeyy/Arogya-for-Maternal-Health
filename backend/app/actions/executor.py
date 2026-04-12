@@ -69,8 +69,9 @@ def execute_action(action: str, params: dict, context: dict):
     if normalized_action == "create_reminder":
         safe_params = params or {}
         title = str(safe_params.get("title", "")).strip()
-        datetime_value = str(safe_params.get("datetime", "")).strip()
         description = str(safe_params.get("description", "")).strip()
+        raw_datetimes = safe_params.get("datetimes")
+        datetimes = [str(item).strip() for item in raw_datetimes] if isinstance(raw_datetimes, list) else []
 
         if not google_credentials:
             return {
@@ -81,17 +82,39 @@ def execute_action(action: str, params: dict, context: dict):
                 "message": "Please connect your Google account to create reminders in your calendar.",
             }
 
+        if not datetimes:
+            return {
+                "status": "failed",
+                "action": "create_reminder",
+                "message": "I couldn't understand the schedule for this reminder.",
+            }
+
         try:
-            result = create_event(
-                title=title,
-                datetime=datetime_value,
-                description=description,
-                credentials=google_credentials if isinstance(google_credentials, dict) else None,
-                allow_service_account_fallback=(
-                    not isinstance(google_credentials, dict)
-                    and settings.GOOGLE_ALLOW_SERVICE_ACCOUNT_FALLBACK
-                ),
-            )
+            created_events: list[dict] = []
+            for datetime_value in datetimes:
+                event_result = create_event(
+                    title=title,
+                    datetime=datetime_value,
+                    description=description,
+                    credentials=google_credentials if isinstance(google_credentials, dict) else None,
+                    allow_service_account_fallback=(
+                        not isinstance(google_credentials, dict)
+                        and settings.GOOGLE_ALLOW_SERVICE_ACCOUNT_FALLBACK
+                    ),
+                )
+                created_events.append(event_result)
+
+            primary_event = created_events[0]
+            result = {
+                "status": "success",
+                "action": "create_reminder",
+                "message": "Reminder schedule created successfully.",
+                "created_count": len(created_events),
+                "events": [event.get("event", {}) for event in created_events],
+                "event_links": [event.get("event_link", "") for event in created_events],
+                "event": primary_event.get("event", {}),
+                "event_link": primary_event.get("event_link", ""),
+            }
             logger.info(
                 "Action executed",
                 extra={

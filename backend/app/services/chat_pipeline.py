@@ -20,7 +20,7 @@ from app.memory.profile_manager import update_user_profile
 from app.rag.retrieval import retrieve_chunks
 from app.services.google_oauth_service import GoogleOAuthServiceError, build_google_auth_url_for_user
 from app.services.google_token_service import get_google_credentials_for_user
-from app.utils.datetime_parser import DateTimeParseError, parse_natural_datetime
+from app.utils.schedule_parser import ScheduleParseError, expand_schedule
 from app.models.db_models import (
     AgentAction,
     Conversation,
@@ -314,24 +314,18 @@ def process_chat(
             action_params = extracted.get("parameters", {})
 
             if action_name == "create_reminder":
-                raw_datetime = action_params.get("datetime")
-                if not isinstance(raw_datetime, str) or not raw_datetime.strip():
+                schedule = action_params.get("schedule")
+                try:
+                    action_params["datetimes"] = expand_schedule(schedule if isinstance(schedule, dict) else {})
+                except ScheduleParseError:
                     response_text = (
-                        "I couldn't understand the time. Try something like 'tomorrow at 5pm'."
+                        "I can set that reminder, but I need a clearer schedule. "
+                        "Try phrasing it like 'every day at 8am for a week' or 'tomorrow at 5pm'."
                     )
-                    action_response_metadata = {"error": "invalid_datetime"}
+                    action_response_metadata = {"error": "invalid_schedule"}
                     action_name = "unknown"
-                else:
-                    try:
-                        action_params["datetime"] = parse_natural_datetime(raw_datetime)
-                    except DateTimeParseError:
-                        response_text = (
-                            "I couldn't understand the time. Try something like 'tomorrow at 5pm'."
-                        )
-                        action_response_metadata = {"error": "invalid_datetime"}
-                        action_name = "unknown"
 
-            if action_name == "unknown" and action_response_metadata.get("error") == "invalid_datetime":
+            if action_name == "unknown" and action_response_metadata.get("error") in {"invalid_datetime", "invalid_schedule"}:
                 pass
             else:
                 google_credentials = get_google_credentials_for_user(db, str(user.id))
@@ -396,8 +390,8 @@ def process_chat(
             )
             if _looks_like_reminder_request(chat_input.message):
                 response_text = (
-                    "I can help with that reminder, but I wasn't fully sure about the time. "
-                    "Please try phrasing it like 'today at 8am', 'today at 8pm', or 'in 2 hours'."
+                    "I can help with that reminder, but I need a bit more schedule detail. "
+                    "Please try something like 'today at 8am' or 'every day at 8am for a week'."
                 )
             else:
                 response_text = generate_ai_response(

@@ -17,6 +17,19 @@ def format_action_result(result: dict) -> str:
         )
 
     if status == "success" and action == "create_reminder":
+        events = result.get("events") if isinstance(result.get("events"), list) else []
+        created_count = int(result.get("created_count") or (len(events) if events else 1))
+
+        if created_count > 1 and events:
+            lines = [f"Created {created_count} reminders:"]
+            for event in events[:7]:
+                if isinstance(event, dict):
+                    when = event.get("datetime", "")
+                    lines.append(f"- {when}")
+            if created_count > 7:
+                lines.append(f"- ...and {created_count - 7} more")
+            return "\n".join(lines)
+
         event = result.get("event") if isinstance(result.get("event"), dict) else {}
         title = event.get("title", "your reminder")
         when = event.get("datetime", "the requested time")
